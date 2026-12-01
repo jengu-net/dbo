@@ -3633,6 +3633,7 @@ cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PL
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_HEARS_WHAT_ITS_TENANT_DID_NOT_TAKE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_HOLDS_WHAT_ITS_TENANT_AUTHORISED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_IS_DECLARED_AS_ITS_ORIGIN_IS:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_LEAVES_HANDING_WORK_OVER_TO_ITS_ORIGIN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_LEAVES_ITS_OWNERS_CONFIGURATION_TO_ITS_ORIGIN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_LETS_GO_OF_WHAT_IS_HELD_ELSEWHERE_AS_ITS_DECLARATION_SAYS:cloud.jengu.dbo.promises.DboPromises
@@ -5238,6 +5239,7 @@ cloud.jengu.dbo.tenant.TenantRuntimeManager                            erase(Str
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            erase(String,String):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            faceImagesIn(Path):cloud.jengu.dbo.tenant.TenantRuntimeManager
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            factsOf(String):Optional
+cloud.jengu.dbo.tenant.TenantRuntimeManager                            finishedRunsKept(Duration):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            finishedWorkflowsKept(Duration):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            fleetDisagreements(String):List
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            fleetLane(String,String,cloud.jengu.dbo.work.Executor):Optional
@@ -5245,6 +5247,8 @@ cloud.jengu.dbo.tenant.TenantRuntimeManager                            fleetRegi
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            fleetRegisterChanged(String):Optional
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            heartbeatLimit(int):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            lapseSessions():int
+cloud.jengu.dbo.tenant.TenantRuntimeManager                            letGoOfFinishedRuns():int
+cloud.jengu.dbo.tenant.TenantRuntimeManager                            letGoOfFinishedRuns(String,Instant):int
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            letGoOfFinishedWorkflows():long
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            loginPage(Supplier):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            manages(Path):String

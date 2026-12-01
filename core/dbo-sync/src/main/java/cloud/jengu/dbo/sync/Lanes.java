@@ -281,7 +281,8 @@ public final class Lanes {
      * @param held the copies of the far side's records this side now holds,
      *             each {@code type/id/version}: written now or held already at
      *             that version or newer, and never one kept on the far side
-     *             because this side holds a record of its own in its place
+     *             because this side holds a record of its own in its place;
+     *             from a place, its runs too, by the place's id and version
      * @param kept the copies this side did not take because it holds a record
      *             of its own in their place, each {@code type/id/version} and
      *             the record held instead, as {@code type/id/version Type/id}
@@ -1224,6 +1225,12 @@ public final class Lanes {
                             : item.work() && home != null && performedAt(batch.from(), item)
                                     ? performedThere(batch.from(), item)
                             : item.work() ? mirror(batch.from(), item) : replicate(item);
+                    if (home != null && item.work()) {
+                        // Held here now at that version or a newer one, under
+                        // the place's id and version as it handed it: what
+                        // the place lets go of once the run is over.
+                        held.add(item.typeName() + "/" + item.id() + "/" + item.version());
+                    }
                 }
                 if (!item.work() && !item.copy() && !AUDIT.equals(item.typeName())
                         && !CONTENT.equals(item.typeName())) {

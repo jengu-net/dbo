@@ -37,6 +37,7 @@ import cloud.jengu.dbo.work.RunSlot;
 import cloud.jengu.dbo.work.Runs;
 import cloud.jengu.dbo.work.Executor;
 import cloud.jengu.dbo.work.Scope;
+import cloud.jengu.dbo.work.WorkModel;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -2042,6 +2043,53 @@ class ASecondPlaceComesUpFromItsOriginIT {
                         new AssertionError("the site's failed run did not reach its tenant"));
         assertEquals(Status.FAILED, told.status(), told.toString());
         assertEquals(failed.statusReason(), told.statusReason());
+    }
+
+    @Test
+    @Order(41)
+    @DisplayName("the site lets go of a run it finished once its tenant has it and the run's "
+            + "keeping is over, history and all, and keeps a run not kept long enough yet, one "
+            + "its tenant does not have, and one still open")
+    @Proving(DboPromises.SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT)
+    void aPlaceKeepsItsFinishedWorkOnlyAsLongAsDeclaredOnceItsTenantHasIt() throws Exception {
+        site.readsItsOriginThrough(CLINIC, connected());
+        cloud.jengu.dbo.core.api.ObjectStore held = site.runtime(CLINIC).orElseThrow().engine();
+        Runs onTheSite = new Runs(held);
+        Runs atHome = new Runs(cloud.runtime(CLINIC).orElseThrow().engine());
+        Run home = attemptedOnTheSite("kept-until-home");
+        site.syncRound();
+        String mirrored = "site" + Lanes.MIRROR_SEPARATOR + home.key();
+        assertTrue(atHome.byKey(mirrored).isPresent(), "the site's run did not go home");
+
+        site.readsItsOriginThrough(CLINIC, null);
+        try {
+            Run away = attemptedOnTheSite("kept-while-away");
+            Run open = onTheSite.filling(StepDeclaration.of(RECORD, "1", "r4")
+                            .taking("specimen", "Observation"), RunKind.PIPELINE,
+                    "kept-while-open", java.util.Map.of("specimen", RunSlot.given(
+                            "{\"resourceType\":\"Observation\",\"status\":\"registered\"}")));
+
+            // The step declares no time, so the operator's week keeps it.
+            site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
+                    java.time.Duration.ofDays(6)));
+            assertTrue(onTheSite.byId(home.id()).isPresent(),
+                    "the site let go of a run before its keeping was over");
+
+            assertTrue(site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
+                    java.time.Duration.ofDays(8))) >= 1, "the site let go of nothing");
+            assertTrue(onTheSite.byId(home.id()).isEmpty(),
+                    "the site kept a run its tenant has once its keeping was over");
+            assertEquals(List.of(), held.history(WorkModel.TYPE, home.id()),
+                    "the site let go of a run and kept its history");
+            assertTrue(atHome.byKey(mirrored).isPresent(),
+                    "the tenant lost the run the site let go of");
+            assertTrue(onTheSite.byId(away.id()).isPresent(),
+                    "the site let go of a run its tenant does not have");
+            assertTrue(onTheSite.byId(open.id()).isPresent(),
+                    "the site let go of a run still open");
+        } finally {
+            site.readsItsOriginThrough(CLINIC, connected());
+        }
     }
 
     /** A run the site's watch starts on its own time, once it has. */

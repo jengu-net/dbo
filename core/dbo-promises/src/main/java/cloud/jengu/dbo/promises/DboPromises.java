@@ -1510,6 +1510,14 @@ public enum DboPromises implements Promise {
             + "new version is: its history goes home whole before any of it is let go. What "
             + "the place holds alone — how many versions, and since when — is read on the "
             + "node and by the operator."),
+    SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT(
+            "A place keeps its finished work only as long as it is declared to, once its "
+            + "tenant has it. A run the place hands home is marked held by its tenant as the "
+            + "tenant takes it; over, and marked at its latest version, it is let go with its "
+            + "history once the time its step keeps the runs it starts is over, or the "
+            + "operator's time where the step declares none, a week unless set. A run still "
+            + "open, not yet home, with an item still open, or named by open work is kept "
+            + "whatever its age."),
     SYNC_A_PLACE_LETS_GO_OF_WHAT_IS_HELD_ELSEWHERE_AS_ITS_DECLARATION_SAYS(
             "A type, or a profile within it, may declare removeAfterHeldElsewhere: a node "
             + "removes the record that long after its latest version was marked as held "

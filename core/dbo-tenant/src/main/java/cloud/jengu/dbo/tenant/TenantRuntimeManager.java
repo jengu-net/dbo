@@ -6822,6 +6822,70 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return collected;
     }
 
+    /** How long a place keeps a finished run its tenant has, where its step says nothing. */
+    private volatile java.time.Duration finishedRunsKept = java.time.Duration.ofDays(7);
+
+    /** The longest one place's runs are swept for in one round. */
+    private static final java.time.Duration FINISHED_RUNS_BUDGET =
+            java.time.Duration.ofSeconds(20);
+
+    /**
+     * How long a place keeps a run that finished and went home, where the
+     * step it is of declares no time of its own.
+     */
+    public void finishedRunsKept(java.time.Duration kept) {
+        this.finishedRunsKept = java.util.Objects.requireNonNull(kept, "kept");
+    }
+
+    /**
+     * Each place served here lets go of the runs it finished that its tenant
+     * holds, once they are older than their step keeps them.
+     *
+     * @return how many runs went across all of them
+     */
+    public int letGoOfFinishedRuns() {
+        int removed = 0;
+        for (String code : places) {
+            removed += letGoOfFinishedRuns(code, java.time.Instant.now());
+        }
+        return removed;
+    }
+
+    /**
+     * The same for one place, measured to the moment given: a caller asking
+     * what a place keeps a week from now need not wait the week.
+     *
+     * @return how many runs went; none where this node serves no place of
+     *         the tenant
+     */
+    public int letGoOfFinishedRuns(String code, java.time.Instant now) {
+        TenantRuntime serving = runtimes.get(code);
+        javax.sql.DataSource ds = tenantDataSources.get(code);
+        ObjectStore runStore = runStores.get(code);
+        if (!places.contains(code) || serving == null || ds == null || runStore == null) {
+            return 0;
+        }
+        Map<String, java.time.Duration> keeps = new java.util.HashMap<>();
+        for (TenantSpec.Step step : selfStartingSteps(serving.spec())) {
+            if (step.starts() != null) {
+                keeps.put(step.code(), step.starts().keep());
+            }
+        }
+        try {
+            int removed = FinishedRunsAtAPlace.letGo(ds, new cloud.jengu.dbo.work.Runs(runStore),
+                    keeps, finishedRunsKept, now, FINISHED_RUNS_BUDGET);
+            if (removed > 0) {
+                LOG.info("finished runs let go: tenant={}, removed={}", code, removed);
+            }
+            return removed;
+        } catch (RuntimeException e) {
+            // one place's failure never stops the others, and the next round
+            // asks again
+            LOG.warn("could not let go of the finished runs of place {}", code, e);
+            return 0;
+        }
+    }
+
     /** How long a durable workflow the store finished is kept before it is let go. */
     private volatile java.time.Duration finishedWorkflowsKept = java.time.Duration.ofDays(1);
 
@@ -8151,6 +8215,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
                         pruneSigningKeys();
                         lapseSessions();
                         pruneWorkFeeds();
+                        letGoOfFinishedRuns();
                         letGoOfFinishedWorkflows();
                         collectConfigurationGarbage();
                     }
