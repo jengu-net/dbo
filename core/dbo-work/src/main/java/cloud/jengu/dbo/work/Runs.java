@@ -2102,6 +2102,18 @@ public final class Runs {
                 .map(cloud.jengu.dbo.core.api.StoredObject::id).toList();
     }
 
+    /**
+     * The runs here that are over and were last changed before a moment, of any step and any parent — what a place's
+     * retention over its work may let go once they are home. Open ones are never among them, however old.
+     */
+    public List<Run> finished(java.time.Instant before, int limit) {
+        List<EnvelopeValue> over = java.util.Arrays.stream(Status.values()).filter(Status::over)
+                .map(status -> EnvelopeValue.of(status.wire())).toList();
+        return store.select(Criteria.of(WorkModel.TYPE).anyOf("status", over)
+                        .lastUpdated(Criteria.RangeOp.LT, before).limit(limit)).stream()
+                .filter(stored -> !stored.deleted()).map(Run::of).filter(run -> !run.open()).toList();
+    }
+
     /** The items of a run, open and closed. */
     public List<Run> items(Run parent) {
         return store.select(Criteria.of(WorkModel.TYPE)

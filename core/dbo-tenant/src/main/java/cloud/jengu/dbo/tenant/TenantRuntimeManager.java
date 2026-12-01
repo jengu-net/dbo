@@ -659,6 +659,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
 
     /** Each tenant's steps that start themselves, by code, where it has any. */
     private final Map<String, SelfStarting> selfStarting = new ConcurrentHashMap<>();
+    /** Each tenant served here as a place, letting go of the work it finished (#538). */
+    private final Map<String, PlaceRuns> placeRuns = new ConcurrentHashMap<>();
 
     /** What tells a tenant a tick is due: the store's own unless a host brought one. */
     private volatile cloud.jengu.dbo.work.StepScheduler stepScheduler =
@@ -1840,6 +1842,22 @@ public final class TenantRuntimeManager implements AutoCloseable {
                             tenant.runtime().engine(), tenant.spec().steps(),
                             "/t/" + code + "/run", true, code, offeredAtDoors, rendered));
                     return () -> starters.remove(code);
+                });
+
+        // A place lets go of the work it finished once its tenant holds it, as
+        // it lets go of records: a place's copy of a finished run is a cost —
+        // of its disk and of every copy of it — that grows with what it does.
+        activities.register(TenantPoint.SURFACES,
+                "(" + TenantFacts.HAS_STEPS + "=true)",
+                "a place letting go of its finished work",
+                tenant -> {
+                    String code = tenant.facts().code();
+                    if (!places.contains(code)) {
+                        return null;
+                    }
+                    placeRuns.put(code, new PlaceRuns(code, tenant.dataSource(), tenant.laneRuns(),
+                            PlaceRuns.KEEP, java.time.Clock.systemUTC()));
+                    return () -> placeRuns.remove(code);
                 });
 
         // The steps that start themselves, over the starter above: on a clock,
@@ -8072,6 +8090,18 @@ public final class TenantRuntimeManager implements AutoCloseable {
                         // The runs steps started themselves, under each
                         // step's own retention, one tenant's failure not
                         // another's.
+                        // What a place finished, once home and older than it
+                        // keeps work: one tenant's failure not another's.
+                        placeRuns.forEach((code, finished) -> {
+                            try {
+                                int removed = finished.letGo();
+                                if (removed > 0) {
+                                    LOG.info("tenant {}: {} finished run(s) let go here", code, removed);
+                                }
+                            } catch (RuntimeException failed) {
+                                LOG.warn("tenant {}: its finished runs were not let go", code, failed);
+                            }
+                        });
                         selfStarting.forEach((code, starting) -> {
                             try {
                                 starting.letGo();
