@@ -16,15 +16,12 @@ dependencies {
     api(project(":core:dbo-core"))
     // an exhausted delivery is a run, not a private table
     api(project(":core:dbo-work"))
-    embedded("dev.dbos:transact:1.0.0")
-    // DBOS carries Jackson 3, and 1.0.0 is the current release: its
-    // next version is a milestone, so the version moves here instead.
+    embedded("dev.dbos:transact:1.3.0")
     constraints {
-        embedded("tools.jackson.core:jackson-databind:3.2.1")
-        // DBOS also carries its own JDBC driver, privately, and that copy
-        // rides in this bundle's lib/ — the container's shared driver is not
-        // what it uses. So the version the runtime declares elsewhere does
-        // not reach it, and the one thing that does is this constraint.
+        // DBOS carries its own JDBC driver, privately, and that copy rides in
+        // this bundle's lib/ — the container's shared driver is not what it
+        // uses. So the version the runtime declares elsewhere does not reach
+        // it, and the one thing that does is this constraint.
         embedded("org.postgresql:postgresql:42.7.13")
     }
     // slf4j-api is SHARED, not embedded: one binding for the whole
