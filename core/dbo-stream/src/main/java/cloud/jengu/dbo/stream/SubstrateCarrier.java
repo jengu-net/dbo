@@ -4,10 +4,14 @@ import cloud.jengu.dbo.runner.transport.StreamCarrier;
 import dev.dbos.transact.DBOS;
 import dev.dbos.transact.StartWorkflowOptions;
 import dev.dbos.transact.config.DBOSConfig;
+import dev.dbos.transact.workflow.ListWorkflowsInput;
 import dev.dbos.transact.workflow.Workflow;
+import dev.dbos.transact.workflow.WorkflowState;
 import dev.dbos.transact.workflow.WorkflowStatus;
 
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -25,7 +29,10 @@ import javax.sql.DataSource;
  * <p>The workflow is long-lived and rotates by generation, so the substrate
  * records neither an unbounded operation log nor a door that vanished on
  * restart: a container coming back opens the next generation, and an asker
- * finds it by probing. Asks are served one at a time per tenant, which is the
+ * finds it by listing the tenant's generations. A generation finished before
+ * the one before the open one is deleted as the next opens — the substrate
+ * keeps a finished workflow, every step it recorded, every message and every
+ * event for good otherwise, and runs no retention of its own. Asks are served one at a time per tenant, which is the
  * cost of a door that is one workflow — the same serialisation the store's own
  * feed already imposes on a participant's cursor.
  */
@@ -35,6 +42,15 @@ public final class SubstrateCarrier implements StreamCarrier {
     static final String TOPIC = "verb";
     /** How many asks one generation serves before handing over to the next. */
     static final int GENERATION = 5000;
+    /**
+     * How many turns of its loop one generation takes at most before handing over — a wait that brought nothing and a
+     * wake-up are turns too, each a step the substrate records: a quiet door rotates as a busy one does.
+     */
+    static final int TURNS = 4 * GENERATION;
+    /** How many finished generations are deleted at once, so the substrate is never held long by the deleting. */
+    private static final int DELETED_AT_ONCE = 5;
+    /** The pause between two deletions, for the same reason. */
+    private static final Duration BETWEEN_DELETIONS = Duration.ofMillis(500);
     private static final Duration IDLE = Duration.ofSeconds(2);
     /** The window a burst of wake-ups becomes one over. */
     private static final long COALESCE_MILLIS = 200;
@@ -74,15 +90,58 @@ public final class SubstrateCarrier implements StreamCarrier {
 
     private final DataSource substrate;
     private final Spill spill;
+    private final int asksPerGeneration;
+    private final int turnsPerGeneration;
 
     public SubstrateCarrier(DataSource substrate) {
+        this(substrate, GENERATION, TURNS);
+    }
+
+    /** As above, a generation handing over after so many asks or turns: a test's door rotates in seconds. */
+    public SubstrateCarrier(DataSource substrate, int asksPerGeneration, int turnsPerGeneration) {
         this.substrate = substrate;
         this.spill = new Spill(substrate);
+        this.asksPerGeneration = asksPerGeneration;
+        this.turnsPerGeneration = turnsPerGeneration;
     }
+
+    /** What a workflow id of a tenant's door starts with: its generation's number follows. */
+    static String generationPrefix(String tenant) {
+        return "dbo-lane-door-" + tenant + "-";
+    }
+
+    /**
+     * The tenant's door generations the substrate holds in these states, by number, lowest first — listed, not
+     * probed from the first, since a finished generation is deleted. A tenant whose name runs on past this one's
+     * (a prefix shared) is not this tenant's: its remainder is not a number.
+     */
+    static List<Integer> generations(DBOS dbos, String tenant, List<WorkflowState> states) {
+        String prefix = generationPrefix(tenant);
+        ListWorkflowsInput asked = new ListWorkflowsInput().withWorkflowIdPrefix(List.of(prefix))
+                .withLoadInput(false).withLoadOutput(false);
+        if (states != null) {
+            asked = asked.withStatus(states);
+        }
+        List<Integer> numbers = new ArrayList<>();
+        for (WorkflowStatus each : dbos.listWorkflows(asked)) {
+            String rest = each.workflowId().substring(prefix.length());
+            if (!rest.isEmpty() && rest.chars().allMatch(Character::isDigit) && rest.length() < 10) {
+                numbers.add(Integer.parseInt(rest));
+            }
+        }
+        numbers.sort(null);
+        return numbers;
+    }
+
+    /** The states a generation is over in. */
+    static final List<WorkflowState> FINISHED = List.of(WorkflowState.SUCCESS, WorkflowState.ERROR,
+            WorkflowState.CANCELLED, WorkflowState.MAX_RECOVERY_ATTEMPTS_EXCEEDED);
+    /** The states a generation stands open in. */
+    static final List<WorkflowState> OPEN = List.of(WorkflowState.PENDING, WorkflowState.ENQUEUED);
 
     /** The substrate's name for a tenant's door, by generation. */
     public static String workflowId(String tenant, int generation) {
-        return "dbo-lane-door-" + tenant + "-" + generation;
+        return generationPrefix(tenant) + generation;
     }
 
     /**
@@ -175,6 +234,8 @@ public final class SubstrateCarrier implements StreamCarrier {
                 final int opening = generation;
                 nudges.set(0);
                 serving = opening;
+                // What the generations before the one before left behind goes, beside the door, never in its way.
+                Thread.ofVirtual().name("dbo-lane-door-" + tenant + "-letting-go").start(() -> letGo(opening));
                 try {
                     dbos.startWorkflow(() -> flows.serve(tenant, opening),
                             new StartWorkflowOptions(workflowId(tenant, opening))).getResult();
@@ -201,22 +262,44 @@ public final class SubstrateCarrier implements StreamCarrier {
          * is the door an asker finds, sends to, and waits out its patience on.
          */
         private void closeWhatWasLeft(int opening) {
-            for (int earlier = 1; earlier < opening; earlier++) {
-                String id = workflowId(tenant, earlier);
-                Optional<WorkflowStatus> status = dbos.getWorkflowStatus(id);
-                if (status.isPresent() && isOpen(status.get())) {
-                    dbos.cancelWorkflow(id);
+            for (int earlier : generations(dbos, tenant, OPEN)) {
+                if (earlier < opening) {
+                    dbos.cancelWorkflow(workflowId(tenant, earlier));
                 }
             }
         }
 
-        /** The first generation not already run: a restart continues the count. */
+        /** The first generation not already run: a restart continues the count from the newest the substrate holds. */
         private int nextGeneration() {
-            int generation = 1;
-            while (dbos.getWorkflowStatus(workflowId(tenant, generation)).isPresent()) {
-                generation++;
+            List<Integer> held = generations(dbos, tenant, null);
+            return held.isEmpty() ? 1 : held.getLast() + 1;
+        }
+
+        /**
+         * Deletes the generations finished before the one before {@code opening} — each with every step, message and
+         * event it left, which the substrate deletes with it — a few at a time. The one before stays, so an answer it
+         * set is still there for an asker that has not read it yet.
+         */
+        private void letGo(int opening) {
+            try {
+                List<String> finished = new ArrayList<>();
+                for (int earlier : generations(dbos, tenant, FINISHED)) {
+                    if (earlier < opening - 1) {
+                        finished.add(workflowId(tenant, earlier));
+                    }
+                }
+                for (int from = 0; from < finished.size() && !closing.get(); from += DELETED_AT_ONCE) {
+                    dbos.deleteWorkflows(finished.subList(from, Math.min(from + DELETED_AT_ONCE, finished.size())),
+                            false);
+                    Thread.sleep(BETWEEN_DELETIONS);
+                }
+            } catch (InterruptedException closed) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException notNow) {
+                // The next generation tries again: what is not let go now is let go then.
+                org.slf4j.LoggerFactory.getLogger(SubstrateCarrier.class).warn(
+                        "tenant {}: finished door generations not let go now: {}", tenant, notNow.toString());
             }
-            return generation;
         }
 
         @Override
@@ -256,7 +339,8 @@ public final class SubstrateCarrier implements StreamCarrier {
             @Workflow(name = "serve")
             public String serve(String tenant, int generation) {
                 int served = 0;
-                while (served < GENERATION && !closing.get()) {
+                int turns = 0;
+                while (served < asksPerGeneration && turns++ < turnsPerGeneration && !closing.get()) {
                     Optional<String> message = dbos.recv(TOPIC, IDLE);
                     if (message.isEmpty()) {
                         continue;
@@ -431,35 +515,23 @@ public final class SubstrateCarrier implements StreamCarrier {
 
         /** What the probe saw, for a refusal that explains itself. */
         private String generationsSeen() {
+            List<Integer> held = generations(dbos, tenant, null);
             StringBuilder seen = new StringBuilder();
-            for (int candidate = 1; candidate < 50; candidate++) {
-                Optional<WorkflowStatus> status =
-                        dbos.getWorkflowStatus(workflowId(tenant, candidate));
-                if (status.isEmpty()) {
-                    break;
-                }
-                seen.append(candidate).append('=').append(status.get().status()).append(' ');
+            for (int candidate : held.subList(Math.max(0, held.size() - 5), held.size())) {
+                dbos.getWorkflowStatus(workflowId(tenant, candidate)).ifPresent(status ->
+                        seen.append(candidate).append('=').append(status.status()).append(' '));
             }
             return seen.length() == 0 ? "none" : seen.toString().trim();
         }
 
-        /** The door's current generation: the newest still pending, probed from the last known. */
+        /** The door's current generation: the newest standing open, as the substrate lists them. */
         private String door() {
-            int candidate = Math.max(generation, 1);
-            String found = null;
-            while (true) {
-                Optional<WorkflowStatus> status =
-                        dbos.getWorkflowStatus(workflowId(tenant, candidate));
-                if (status.isEmpty()) {
-                    break;
-                }
-                if (isOpen(status.get())) {
-                    found = workflowId(tenant, candidate);
-                    generation = candidate;
-                }
-                candidate++;
+            List<Integer> open = generations(dbos, tenant, OPEN);
+            if (open.isEmpty()) {
+                return null;
             }
-            return found;
+            generation = open.getLast();
+            return workflowId(tenant, generation);
         }
 
         @Override

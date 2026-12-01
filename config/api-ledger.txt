@@ -3424,6 +3424,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_CO
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_CONTACT_LISTENER_DECLARES_ITS_SILENCE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_CONTACT_LISTENER_IS_OPTIONAL_PER_STEP:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_DISAGREEMENT_IS_AN_INCIDENT_NOT_A_REFUSAL:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_DOOR_KEEPS_NO_MORE_THAN_ITS_LAST_GENERATIONS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_DROPPED_ROUTEE_IS_NOT_SEALED_TO:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_FAULT_THE_CALLER_IS_NOT_TOLD_IS_STILL_RECORDED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_FLEET_PERFORMER_IS_HANDED_ITS_OBJECTS:cloud.jengu.dbo.promises.DboPromises
@@ -4525,6 +4526,7 @@ cloud.jengu.dbo.stream.SubstrateCarrier                                asker(Str
 cloud.jengu.dbo.stream.SubstrateCarrier                                class
 cloud.jengu.dbo.stream.SubstrateCarrier                                door(String):cloud.jengu.dbo.runner.transport.StreamCarrier.Door
 cloud.jengu.dbo.stream.SubstrateCarrier                                new(DataSource)
+cloud.jengu.dbo.stream.SubstrateCarrier                                new(DataSource,int,int)
 cloud.jengu.dbo.stream.SubstrateCarrier                                workflowId(String,int):String
 cloud.jengu.dbo.stream.SubstrateCarrier.Flows                          interface
 cloud.jengu.dbo.stream.SubstrateCarrier.Flows                          serve(String,int):String
