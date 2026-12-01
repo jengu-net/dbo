@@ -6822,6 +6822,178 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return collected;
     }
 
+    /** How long a place keeps a finished run its tenant has, where its step says nothing. */
+    private volatile java.time.Duration finishedRunsKept = java.time.Duration.ofDays(7);
+
+    /** The longest one place's runs are swept for in one round. */
+    private static final java.time.Duration FINISHED_RUNS_BUDGET =
+            java.time.Duration.ofSeconds(20);
+
+    /**
+     * How long a place keeps a run that finished and went home, where the
+     * step it is of declares no time of its own.
+     */
+    public void finishedRunsKept(java.time.Duration kept) {
+        this.finishedRunsKept = java.util.Objects.requireNonNull(kept, "kept");
+    }
+
+    /**
+     * Each place served here lets go of the runs it finished that its tenant
+     * holds, once they are older than their step keeps them.
+     *
+     * @return how many runs went across all of them
+     */
+    public int letGoOfFinishedRuns() {
+        int removed = 0;
+        for (String code : places) {
+            removed += letGoOfFinishedRuns(code, java.time.Instant.now());
+        }
+        return removed;
+    }
+
+    /**
+     * The same for one place, measured to the moment given: a caller asking
+     * what a place keeps a week from now need not wait the week.
+     *
+     * @return how many runs went; none where this node serves no place of
+     *         the tenant
+     */
+    public int letGoOfFinishedRuns(String code, java.time.Instant now) {
+        TenantRuntime serving = runtimes.get(code);
+        javax.sql.DataSource ds = tenantDataSources.get(code);
+        ObjectStore runStore = runStores.get(code);
+        if (!places.contains(code) || serving == null || ds == null || runStore == null) {
+            return 0;
+        }
+        Map<String, java.time.Duration> keeps = new java.util.HashMap<>();
+        for (TenantSpec.Step step : selfStartingSteps(serving.spec())) {
+            if (step.starts() != null) {
+                keeps.put(step.code(), step.starts().keep());
+            }
+        }
+        cloud.jengu.dbo.work.Runs runs = new cloud.jengu.dbo.work.Runs(runStore);
+        askAboutUnmarkedRuns(code, ds, runs);
+        try {
+            int removed = FinishedRunsAtAPlace.letGo(ds, runs, keeps, finishedRunsKept, now,
+                    FINISHED_RUNS_BUDGET);
+            if (removed > 0) {
+                LOG.info("finished runs let go: tenant={}, removed={}", code, removed);
+            }
+            return removed;
+        } catch (RuntimeException e) {
+            // one place's failure never stops the others, and the next round
+            // asks again
+            LOG.warn("could not let go of the finished runs of place {}", code, e);
+            return 0;
+        }
+    }
+
+    /** Where each place's asking after its unmarked runs got to, by code; absent from the first. */
+    private final Map<String, String> runsAskedThrough = new ConcurrentHashMap<>();
+
+    /**
+     * Asks a place's tenant which of the place's finished runs nothing marks
+     * it holds, by key, and marks those.
+     *
+     * <p>A run handed home before runs were marked is held by the tenant and
+     * never said to be, so it would stay on the place for good. Asked a page
+     * at a time for a bounded time, from where the last round got to, and
+     * from the first again once every page has been asked: a run the tenant
+     * does not hold yet is asked again, and goes once it does. A tenant away
+     * leaves the asking where it was.
+     */
+    private void askAboutUnmarkedRuns(String code, javax.sql.DataSource ds,
+            cloud.jengu.dbo.work.Runs runs) {
+        RunsPusher pusher = runsPushers.get(code);
+        if (pusher == null) {
+            return;
+        }
+        java.util.Set<String> processes = pusher.processes();
+        long until = System.nanoTime() + FINISHED_RUNS_BUDGET.toNanos();
+        String through = runsAskedThrough.get(code);
+        try {
+            do {
+                FinishedRunsAtAPlace.Page page = FinishedRunsAtAPlace.unmarked(ds, runs,
+                        processes, through, FinishedRunsAtAPlace.AT_ONCE);
+                pusher.runsHeld(page.asked());
+                through = page.next();
+            } while (through != null && System.nanoTime() < until);
+        } catch (RuntimeException notAsked) {
+            LOG.debug("tenant {}: its tenant was not asked which of its runs it holds: {}",
+                    code, notAsked.toString());
+        }
+        if (through == null) {
+            runsAskedThrough.remove(code);
+        } else {
+            runsAskedThrough.put(code, through);
+        }
+    }
+
+    /** How long a durable workflow the store finished is kept before it is let go. */
+    private volatile java.time.Duration finishedWorkflowsKept = java.time.Duration.ofDays(1);
+
+    /** The longest one substrate's schema is swept for in one round. */
+    private static final java.time.Duration FINISHED_WORKFLOWS_BUDGET =
+            java.time.Duration.ofSeconds(20);
+
+    /**
+     * How long the durable substrate keeps a workflow the store finished:
+     * long enough to read back what went wrong, and no longer.
+     */
+    public void finishedWorkflowsKept(java.time.Duration kept) {
+        this.finishedWorkflowsKept = java.util.Objects.requireNonNull(kept, "kept");
+    }
+
+    /**
+     * Lets go of the durable workflows the store finished longer ago than it
+     * keeps them, in every substrate it starts them in: each tenant's own,
+     * for its subscriptions and its doors and for its clock, the
+     * deployment's, and each fleet step's.
+     *
+     * <p>The substrate keeps every one for good otherwise, with all it
+     * recorded: on a place a month old that was twenty-five of its thirty-one
+     * gigabytes. One substrate failing is that substrate's, and each is swept
+     * for a bounded time, so a backlog drains over several rounds.
+     *
+     * @return how many were let go across all of them
+     */
+    public long letGoOfFinishedWorkflows() {
+        java.time.Instant endedBefore = java.time.Instant.now().minus(finishedWorkflowsKept);
+        Map<String, javax.sql.DataSource> substrates = new java.util.LinkedHashMap<>();
+        tenantDataSources.forEach((code, ds) -> substrates.put("tenant " + code, ds));
+        javax.sql.DataSource deployment = substrate;
+        if (deployment != null) {
+            substrates.put("the deployment", deployment);
+        }
+        stepSubstrates.forEach((step, ds) -> substrates.putIfAbsent("step " + step, ds));
+        java.util.Set<javax.sql.DataSource> swept = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<>());
+        long removed = 0;
+        for (Map.Entry<String, javax.sql.DataSource> held : substrates.entrySet()) {
+            if (!swept.add(held.getValue())) {
+                continue;
+            }
+            for (String schema : java.util.List.of("dbos",
+                    cloud.jengu.dbo.stream.DbosStepScheduler.SCHEMA)) {
+                try {
+                    int let = cloud.jengu.dbo.stream.FinishedWorkflows.letGo(held.getValue(),
+                            schema, endedBefore, FINISHED_WORKFLOWS_BUDGET);
+                    removed += let;
+                    if (let > 0) {
+                        LOG.info("finished workflows let go: substrate={}, schema={}, removed={}",
+                                held.getKey(), schema, let);
+                    }
+                } catch (RuntimeException e) {
+                    // one substrate's failure never stops the others, and the
+                    // next round asks again
+                    LOG.warn("could not let go of the finished workflows of {} in {}",
+                            held.getKey(), schema, e);
+                }
+            }
+        }
+        return removed;
+    }
+
     /** The most work-feed events one tenant lets go of in one round. */
     private static final long PRUNED_PER_ROUND = 1_000_000;
 
@@ -8086,6 +8258,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
                         pruneSigningKeys();
                         lapseSessions();
                         pruneWorkFeeds();
+                        letGoOfFinishedRuns();
+                        letGoOfFinishedWorkflows();
                         collectConfigurationGarbage();
                     }
                     Thread.sleep(pollMillis);

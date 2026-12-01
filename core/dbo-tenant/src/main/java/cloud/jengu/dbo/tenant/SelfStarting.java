@@ -316,6 +316,13 @@ final class SelfStarting implements AutoCloseable {
      * <p>Removed whole, history and links with them, as a retention removes
      * records: a run kept as an empty tombstone would still be one per tick.
      *
+     * <p>On a place, only those that ended before the place first heard its
+     * tenant hold one of its runs. A place keeps a run until its tenant has
+     * it, and lets go of every later one, these among them, once marked so
+     * and under the same keeping: {@link FinishedRunsAtAPlace}. One that ended
+     * earlier was handed home before any was marked and never will be, so
+     * its keeping alone lets it go, as it always did.
+     *
      * @return how many runs went
      */
     int letGo() {
@@ -325,11 +332,15 @@ final class SelfStarting implements AutoCloseable {
                 cloud.jengu.dbo.work.WorkModel.DOMAIN);
         String history = cloud.jengu.dbo.core.api.Domains.historyTables(
                 cloud.jengu.dbo.work.WorkModel.DOMAIN);
+        Instant marking = place ? markingBegan(tables) : null;
         for (TenantSpec.Step step : steps.values()) {
             cloud.jengu.dbo.core.process.StepId id =
                     cloud.jengu.dbo.core.process.StepId.of(step.code());
-            List<String> over = runs.over(system, id.processId(), id.step(),
-                    now.minus(step.starts().keep()), 500);
+            Instant before = now.minus(step.starts().keep());
+            if (marking != null && marking.isBefore(before)) {
+                before = marking;
+            }
+            List<String> over = runs.over(system, id.processId(), id.step(), before, 500);
             if (over.isEmpty()) {
                 continue;
             }
@@ -364,6 +375,21 @@ final class SelfStarting implements AutoCloseable {
                     WHERE step = ?""", (long) over.size(), step.code());
         }
         return removed;
+    }
+
+    /** When this place first heard its tenant hold one of its runs, or null if it has not. */
+    private Instant markingBegan(String tables) {
+        try (Connection c = database.getConnection();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT min(marked_at) FROM %s_held_elsewhere".formatted(tables));
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            Timestamp first = rs.getTimestamp(1);
+            return first == null ? null : first.toInstant();
+        } catch (SQLException e) {
+            throw new IllegalStateException(tenant + ": could not read when its runs were first "
+                    + "held at its tenant", e);
+        }
     }
 
     /** What each self-starting step here is doing. */

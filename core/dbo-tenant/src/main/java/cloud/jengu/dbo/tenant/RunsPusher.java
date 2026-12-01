@@ -415,6 +415,29 @@ final class RunsPusher {
         return handed;
     }
 
+    /** The processes this place hands home now, as the tenant declares them. */
+    Set<String> processes() {
+        return Set.copyOf(processes.get());
+    }
+
+    /**
+     * Asks the tenant which of these runs it holds, over, and marks those as
+     * held there.
+     *
+     * @param asked each {@code Run/id/version key}
+     * @return how many it holds
+     * @throws cloud.jengu.dbo.core.api.StoreUnreachableException when the
+     *         tenant cannot be reached; nothing is marked
+     */
+    int runsHeld(List<String> asked) {
+        if (asked.isEmpty()) {
+            return 0;
+        }
+        List<String> held = home.holds(asked);
+        lanes.heldAt(HOME, held);
+        return held.size();
+    }
+
     private int handed(Lanes.Batch batch, List<String> refused) {
         Handover.Taken taken = home.handed(RecordWire.encode(batch));
         refused.addAll(taken.refused());

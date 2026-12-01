@@ -145,6 +145,17 @@ that use it.
   do, on the site's lane and credential, and waits on the site while the link
   is down. Content put outside any run, and content sealed to a person, whose
   key is the site's, stay on the site.
+- **A place keeps a finished run only until its tenant has it and its time is
+  over.** As the cloud takes a run the site hands home, the site marks the run
+  held there. A run handed home before runs were marked is asked about by its
+  key on the same beat, since the cloud files it under an id of its own, and
+  marked once the cloud says it holds it over. The site's hourly sweep lets go of a run that is over and marked
+  at its latest version, history and all, once the time its step keeps the
+  runs it starts (`starts.keep`) has passed, or, for a step that declares
+  none, `dbo.place.runs.keep` (a week by default). A run still open, not yet
+  home, with an item still open, or named by open work stays whatever its
+  age. So does what the store does on the site for itself, which never goes
+  home.
 - **A place hands home only what is its own.** Each store mints its own ids,
   so a record a site's run wrote comes home naming what it points at by what
   that says it is, and the cloud stores it pointing at its own record of the

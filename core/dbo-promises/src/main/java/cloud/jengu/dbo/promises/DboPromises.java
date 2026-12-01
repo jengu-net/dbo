@@ -596,6 +596,13 @@ public enum DboPromises implements Promise {
             + "substrate is answered within seconds: the door a run that is gone left open is "
             + "closed by the door that replaces it, and an ask sent to it is asked again of the "
             + "door now open rather than waited out."),
+    PROC_WHAT_THE_SUBSTRATE_KEEPS_OF_FINISHED_WORK_IS_BOUNDED("What the store's durable "
+            + "substrate keeps of its finished work is bounded, whatever the store has done. "
+            + "A door lets go of the generations it has spent, with everything each recorded, "
+            + "as it opens the next, keeping the one before, and its askers find it all the "
+            + "same; every other workflow the store started is let go a set time after it "
+            + "succeeded, failed or was cancelled, a day unless the operator sets another, a "
+            + "batch at a time. Work still pending or enqueued is kept whatever its age."),
     PROC_STARTING_WAITS_ON_NO_LANE("Registering a step, or attaching a lane, while the runner "
             + "runs never waits on a lane: each lane is told of the steps by its own loop, so "
             + "a framework starting is never held by a tenant that is slow to answer."),
@@ -1503,6 +1510,16 @@ public enum DboPromises implements Promise {
             + "new version is: its history goes home whole before any of it is let go. What "
             + "the place holds alone — how many versions, and since when — is read on the "
             + "node and by the operator."),
+    SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT(
+            "A place keeps its finished work only as long as it is declared to, once its "
+            + "tenant has it. A run the place hands home is marked held by its tenant as the "
+            + "tenant takes it, and one handed home before runs were marked is asked about by "
+            + "its key until the tenant says it holds it; over, and marked at its latest "
+            + "version, a run is let go with its "
+            + "history once the time its step keeps the runs it starts is over, or the "
+            + "operator's time where the step declares none, a week unless set. A run still "
+            + "open, not yet home, with an item still open, or named by open work is kept "
+            + "whatever its age."),
     SYNC_A_PLACE_LETS_GO_OF_WHAT_IS_HELD_ELSEWHERE_AS_ITS_DECLARATION_SAYS(
             "A type, or a profile within it, may declare removeAfterHeldElsewhere: a node "
             + "removes the record that long after its latest version was marked as held "

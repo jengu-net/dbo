@@ -588,6 +588,7 @@ public enum DboStories implements Story {
                     DboPromises.SYNC_ON_A_PLACE_A_FLOOR_IS_MET_BY_THE_RECORD_HELD_ELSEWHERE,
                     DboPromises.SYNC_A_PLACE_THAT_MARKED_LATE_MARKS_WHAT_ITS_TENANT_ALREADY_HOLDS,
                     DboPromises.SYNC_WHAT_A_PLACE_HOLDS_ALONE_IS_THE_WORK_ITS_TENANT_DOES_NOT_HOLD,
+                    DboPromises.SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT,
                     DboPromises.SYNC_A_PLACE_SAYS_WHAT_IT_HOLDS_AS_A_COUNT_AND_A_SIZE_WITH_WHEN_IT_GOES,
                     DboPromises.SYNC_A_RECORD_WHOSE_IDENTITY_IS_INTERNAL_IS_KNOWN_BY_ITS_ID_ALONE,
                     DboPromises.SYNC_A_PLACE_HEARS_WHAT_ITS_TENANT_DID_NOT_TAKE,
@@ -617,6 +618,7 @@ public enum DboStories implements Story {
                     DboPromises.FEED_PUSH_ACK_RESUME,
                     DboPromises.FEED_IDEMPOTENT_DELIVERY,
                     DboPromises.FEED_A_FEED_LETS_GO_OF_WHAT_EVERY_READER_HAS_READ_PAST,
+                    DboPromises.PROC_WHAT_THE_SUBSTRATE_KEEPS_OF_FINISHED_WORK_IS_BOUNDED,
                     // Fitted here rather than left in no story: what a zone hands to a
                     // face it was not written in.
                     DboPromises.TEN_WHAT_A_TENANT_CARES_ABOUT_IS_EDITABLE,

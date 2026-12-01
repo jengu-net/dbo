@@ -16,7 +16,7 @@ dependencies {
     api(project(":core:dbo-work"))
     // the verbs, encoded once: this bundle is a carrier, not a second lane
     api(project(":core:dbo-runner"))
-    embedded("dev.dbos:transact:1.0.0")
+    embedded("dev.dbos:transact:1.3.0")
     // The pool the host half opens onto the substrate. DBOS already carries
     // this exact version in lib/, where it is runtime-only and so invisible
     // to the compiler; declaring it is what puts it on the compile classpath
@@ -28,14 +28,11 @@ dependencies {
     // same reason as the pool: a step's rule is read by the parser that will
     // fire it, and DBOS carries it runtime-only.
     embedded("com.cronutils:cron-utils:9.2.1")
-    // DBOS carries Jackson 3, and 1.0.0 is the current release: its
-    // next version is a milestone, so the version moves here instead.
     constraints {
-        embedded("tools.jackson.core:jackson-databind:3.2.1")
-        // DBOS also carries its own JDBC driver, privately, and that copy
-        // rides in this bundle's lib/ — the container's shared driver is not
-        // what it uses. So the version the runtime declares elsewhere does
-        // not reach it, and the one thing that does is this constraint.
+        // DBOS carries its own JDBC driver, privately, and that copy rides in
+        // this bundle's lib/ — the container's shared driver is not what it
+        // uses. So the version the runtime declares elsewhere does not reach
+        // it, and the one thing that does is this constraint.
         embedded("org.postgresql:postgresql:42.7.13")
     }
     compileOnly("org.slf4j:slf4j-api:2.0.18")
