@@ -6871,9 +6871,11 @@ public final class TenantRuntimeManager implements AutoCloseable {
                 keeps.put(step.code(), step.starts().keep());
             }
         }
+        cloud.jengu.dbo.work.Runs runs = new cloud.jengu.dbo.work.Runs(runStore);
+        askAboutUnmarkedRuns(code, ds, runs);
         try {
-            int removed = FinishedRunsAtAPlace.letGo(ds, new cloud.jengu.dbo.work.Runs(runStore),
-                    keeps, finishedRunsKept, now, FINISHED_RUNS_BUDGET);
+            int removed = FinishedRunsAtAPlace.letGo(ds, runs, keeps, finishedRunsKept, now,
+                    FINISHED_RUNS_BUDGET);
             if (removed > 0) {
                 LOG.info("finished runs let go: tenant={}, removed={}", code, removed);
             }
@@ -6883,6 +6885,47 @@ public final class TenantRuntimeManager implements AutoCloseable {
             // asks again
             LOG.warn("could not let go of the finished runs of place {}", code, e);
             return 0;
+        }
+    }
+
+    /** Where each place's asking after its unmarked runs got to, by code; absent from the first. */
+    private final Map<String, String> runsAskedThrough = new ConcurrentHashMap<>();
+
+    /**
+     * Asks a place's tenant which of the place's finished runs nothing marks
+     * it holds, by key, and marks those.
+     *
+     * <p>A run handed home before runs were marked is held by the tenant and
+     * never said to be, so it would stay on the place for good. Asked a page
+     * at a time for a bounded time, from where the last round got to, and
+     * from the first again once every page has been asked: a run the tenant
+     * does not hold yet is asked again, and goes once it does. A tenant away
+     * leaves the asking where it was.
+     */
+    private void askAboutUnmarkedRuns(String code, javax.sql.DataSource ds,
+            cloud.jengu.dbo.work.Runs runs) {
+        RunsPusher pusher = runsPushers.get(code);
+        if (pusher == null) {
+            return;
+        }
+        java.util.Set<String> processes = pusher.processes();
+        long until = System.nanoTime() + FINISHED_RUNS_BUDGET.toNanos();
+        String through = runsAskedThrough.get(code);
+        try {
+            do {
+                FinishedRunsAtAPlace.Page page = FinishedRunsAtAPlace.unmarked(ds, runs,
+                        processes, through, FinishedRunsAtAPlace.AT_ONCE);
+                pusher.runsHeld(page.asked());
+                through = page.next();
+            } while (through != null && System.nanoTime() < until);
+        } catch (RuntimeException notAsked) {
+            LOG.debug("tenant {}: its tenant was not asked which of its runs it holds: {}",
+                    code, notAsked.toString());
+        }
+        if (through == null) {
+            runsAskedThrough.remove(code);
+        } else {
+            runsAskedThrough.put(code, through);
         }
     }
 

@@ -1069,14 +1069,23 @@ public final class Lanes {
      * version or newer: what a place that marked late asks of what it handed
      * before. Nothing is written. A record held here as this side's own, or
      * not held at all, is not answered, so it stays unmarked on the place.
+     * A run is asked as {@code Run/id/version key} and answered without its
+     * key once this side holds it over.
      *
      * @param from     the place, by the credential that asks
-     * @param versions each {@code type/id/version}
+     * @param versions each {@code type/id/version}, or for a run with its key
      * @return those of them held here, as asked
      */
     public List<String> heldFromAPlace(String from, List<String> versions) {
         List<String> held = new ArrayList<>();
         for (String version : versions) {
+            int space = version.indexOf(' ');
+            if (space > 0) {
+                if (holdsRunOf(from, version.substring(space + 1))) {
+                    held.add(version.substring(0, space));
+                }
+                continue;
+            }
             String[] parts = version.split("/");
             if (parts.length != 3) {
                 continue;
@@ -1102,6 +1111,29 @@ public final class Lanes {
             }
         }
         return List.copyOf(held);
+    }
+
+    /**
+     * Whether this side holds, over, the run a place knows by this key: the
+     * place's own, mirrored under it, or this side's own that it addressed to
+     * the place to perform.
+     *
+     * <p>By key, because a place's run is filed here under an id of its own,
+     * and the place's id names nothing here.
+     */
+    private boolean holdsRunOf(String place, String key) {
+        Optional<Run> mirrored = store.getByIdentifier(WorkModel.TYPE,
+                        List.of(WorkModel.key(WorkModel.mirroredKey(place, key)))).stream()
+                .filter(stored -> !stored.deleted()).findFirst().map(Run::of);
+        if (mirrored.isPresent()) {
+            return !mirrored.get().open();
+        }
+        return store.getByIdentifier(WorkModel.TYPE, List.of(WorkModel.key(key))).stream()
+                .filter(stored -> !stored.deleted()).findFirst().map(Run::of)
+                .filter(run -> run.addressee() != null
+                        && place.equals(run.addressee().place()))
+                .map(run -> !run.open())
+                .orElse(false);
     }
 
     /** What applying a place's batch needs to know about the whole of it. */

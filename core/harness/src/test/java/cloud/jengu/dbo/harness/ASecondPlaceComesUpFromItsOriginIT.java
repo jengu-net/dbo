@@ -2060,35 +2060,58 @@ class ASecondPlaceComesUpFromItsOriginIT {
         site.syncRound();
         String mirrored = "site" + Lanes.MIRROR_SEPARATOR + home.key();
         assertTrue(atHome.byKey(mirrored).isPresent(), "the site's run did not go home");
+        // As a release before runs were marked left one it handed home.
+        Run unmarked = attemptedOnTheSite("handed-before-marking");
+        site.syncRound();
+        assertTrue(atHome.byKey("site" + Lanes.MIRROR_SEPARATOR + unmarked.key()).isPresent(),
+                "the site's run did not go home");
+        unmarkedRun(siteDatabases.provision(TenantSpec.parse(HANDING_DECLARATION)).dataSource(),
+                unmarked.id());
 
+        // Performed with the origin away, and not handed home before the sweeps.
+        Run away;
         site.readsItsOriginThrough(CLINIC, null);
         try {
-            Run away = attemptedOnTheSite("kept-while-away");
-            Run open = onTheSite.filling(StepDeclaration.of(RECORD, "1", "r4")
-                            .taking("specimen", "Observation"), RunKind.PIPELINE,
-                    "kept-while-open", java.util.Map.of("specimen", RunSlot.given(
-                            "{\"resourceType\":\"Observation\",\"status\":\"registered\"}")));
-
-            // The step declares no time, so the operator's week keeps it.
-            site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
-                    java.time.Duration.ofDays(6)));
-            assertTrue(onTheSite.byId(home.id()).isPresent(),
-                    "the site let go of a run before its keeping was over");
-
-            assertTrue(site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
-                    java.time.Duration.ofDays(8))) >= 1, "the site let go of nothing");
-            assertTrue(onTheSite.byId(home.id()).isEmpty(),
-                    "the site kept a run its tenant has once its keeping was over");
-            assertEquals(List.of(), held.history(WorkModel.TYPE, home.id()),
-                    "the site let go of a run and kept its history");
-            assertTrue(atHome.byKey(mirrored).isPresent(),
-                    "the tenant lost the run the site let go of");
-            assertTrue(onTheSite.byId(away.id()).isPresent(),
-                    "the site let go of a run its tenant does not have");
-            assertTrue(onTheSite.byId(open.id()).isPresent(),
-                    "the site let go of a run still open");
+            away = attemptedOnTheSite("kept-while-away");
         } finally {
             site.readsItsOriginThrough(CLINIC, connected());
+        }
+        Run open = onTheSite.filling(StepDeclaration.of(RECORD, "1", "r4")
+                        .taking("specimen", "Observation"), RunKind.PIPELINE,
+                "kept-while-open", java.util.Map.of("specimen", RunSlot.given(
+                        "{\"resourceType\":\"Observation\",\"status\":\"registered\"}")));
+
+        // The step declares no time, so the operator's week keeps it.
+        site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
+                java.time.Duration.ofDays(6)));
+        assertTrue(onTheSite.byId(home.id()).isPresent(),
+                "the site let go of a run before its keeping was over");
+        assertTrue(onTheSite.byId(unmarked.id()).isPresent(),
+                "the site let go of a run before its keeping was over");
+
+        assertTrue(site.letGoOfFinishedRuns(CLINIC, java.time.Instant.now().plus(
+                java.time.Duration.ofDays(8))) >= 1, "the site let go of nothing");
+        assertTrue(onTheSite.byId(home.id()).isEmpty(),
+                "the site kept a run its tenant has once its keeping was over");
+        assertEquals(List.of(), held.history(WorkModel.TYPE, home.id()),
+                "the site let go of a run and kept its history");
+        assertTrue(onTheSite.byId(unmarked.id()).isEmpty(),
+                "the site kept a run it handed home before runs were marked");
+        assertTrue(atHome.byKey(mirrored).isPresent(),
+                "the tenant lost the run the site let go of");
+        assertTrue(onTheSite.byId(away.id()).isPresent(),
+                "the site let go of a run its tenant does not have");
+        assertTrue(onTheSite.byId(open.id()).isPresent(),
+                "the site let go of a run still open");
+    }
+
+    /** Takes away the place's mark of one of its runs. */
+    private static void unmarkedRun(javax.sql.DataSource place, String id) throws Exception {
+        try (java.sql.Connection c = place.getConnection();
+             java.sql.PreparedStatement ps = c.prepareStatement(
+                     "DELETE FROM state.work_held_elsewhere WHERE object_id = ?::uuid")) {
+            ps.setString(1, id);
+            assertTrue(ps.executeUpdate() > 0, "the run was never marked");
         }
     }
 

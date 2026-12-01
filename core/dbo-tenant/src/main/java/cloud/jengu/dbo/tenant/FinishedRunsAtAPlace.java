@@ -36,6 +36,9 @@ import java.util.Set;
  */
 final class FinishedRunsAtAPlace {
 
+    /** Before every id, where a page from the first starts. */
+    private static final String FIRST = "00000000-0000-0000-0000-000000000000";
+
     /** How many runs one page reads, and one deletion takes at most. */
     static final int AT_ONCE = 500;
 
@@ -61,7 +64,7 @@ final class FinishedRunsAtAPlace {
         String tables = Domains.tables(WorkModel.DOMAIN);
         String history = Domains.historyTables(WorkModel.DOMAIN);
         int removed = 0;
-        String after = "00000000-0000-0000-0000-000000000000";
+        String after = FIRST;
         while (System.nanoTime() < until) {
             Map<String, Instant> home = new java.util.LinkedHashMap<>();
             try (Connection c = database.getConnection();
@@ -111,6 +114,57 @@ final class FinishedRunsAtAPlace {
             }
         }
         return removed;
+    }
+
+    /**
+     * A page of the place's runs that are over and whose latest version is
+     * not marked held by its tenant, of the processes it hands home, each
+     * as {@code Run/id/version key}: what a place that handed them before
+     * marking asks its tenant about, by the key the tenant files them under.
+     *
+     * @param after the id the last page ended at, or null from the first
+     */
+    static Page unmarked(DataSource database, Runs runs, Set<String> processes, String after,
+            int limit) {
+        String tables = Domains.tables(WorkModel.DOMAIN);
+        Map<String, Long> unmarked = new java.util.LinkedHashMap<>();
+        try (Connection c = database.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     SELECT d.id::text, d.version_id FROM %1$s_data d
+                     WHERE d.type = ? AND d.id > ?::uuid
+                       AND NOT EXISTS (SELECT 1 FROM %1$s_held_elsewhere m
+                                       WHERE m.object_id = d.id AND m.version_id >= d.version_id)
+                     ORDER BY d.id
+                     LIMIT ?""".formatted(tables))) {
+            ps.setString(1, WorkModel.TYPE);
+            ps.setString(2, after == null ? FIRST : after);
+            ps.setInt(3, limit);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    unmarked.put(rs.getString(1), rs.getLong(2));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("could not read which runs the place holds "
+                    + "unmarked", e);
+        }
+        List<String> asked = new ArrayList<>();
+        String last = null;
+        for (Map.Entry<String, Long> candidate : unmarked.entrySet()) {
+            last = candidate.getKey();
+            runs.byId(candidate.getKey())
+                    .filter(run -> !run.open() && processes.contains(run.process()))
+                    .ifPresent(run -> asked.add(WorkModel.TYPE + "/" + candidate.getKey() + "/"
+                            + candidate.getValue() + " " + run.key()));
+        }
+        return new Page(asked, unmarked.size() < limit ? null : last);
+    }
+
+    /**
+     * @param asked what to ask the tenant about
+     * @param next  where the next page starts, or null once there is none
+     */
+    record Page(List<String> asked, String next) {
     }
 
     /** The runs from state and history, with what is said of them, in one transaction. */
