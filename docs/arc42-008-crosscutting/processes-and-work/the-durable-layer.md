@@ -157,6 +157,33 @@ whichever process takes the item, possibly after a restart — so an item names
 a run rather than carrying it, and a handle for reporting back is made on the
 far side rather than travelling.
 
+## What it keeps
+
+DBOS keeps every workflow it ran, with every step it recorded, every message
+sent to it and every event it set. Its own collection is reachable only through
+its admin server and its hosted conductor, and this store runs neither, so the
+store lets go of them itself. Left alone, a place a month old held 25 of its
+31 GB there.
+
+**A door lets go of the generations it has spent** as it opens the next. It
+keeps the one before, because an ask sent across the handover is answered
+there or found closed, and either needs it standing. The door and its askers
+find generations by reading the substrate, not by counting up from the first,
+which is gone.
+
+**Every other workflow the store started is deleted once it has ended** —
+succeeded, failed or was cancelled — longer ago than
+`dbo.substrate.finished.keep` (ISO-8601, a day by default). That covers a
+delivery, a tick of a self-starting step, a fleet item and a door generation
+left over, in each tenant's database, the deployment's substrate and each
+fleet step's. It runs on the hourly beat, a hundred at a time and for at most
+twenty seconds per schema, so a backlog drains over several rounds. Pending,
+enqueued and delayed work is never deleted, nor a workflow that ran out of
+recoveries and waits to be resumed.
+
+A workflow id makes an offer idempotent only while its row stands. A day
+outlasts that comfortably: the feeds it guards are read again within a round.
+
 ## What it is not asked to do
 
 **It is not the store.** Records, history, search and the trail are this

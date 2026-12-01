@@ -4,11 +4,16 @@ import cloud.jengu.dbo.runner.transport.StreamCarrier;
 import dev.dbos.transact.DBOS;
 import dev.dbos.transact.StartWorkflowOptions;
 import dev.dbos.transact.config.DBOSConfig;
+import dev.dbos.transact.workflow.ListWorkflowsInput;
 import dev.dbos.transact.workflow.Workflow;
+import dev.dbos.transact.workflow.WorkflowHandle;
 import dev.dbos.transact.workflow.WorkflowStatus;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import javax.sql.DataSource;
@@ -25,7 +30,8 @@ import javax.sql.DataSource;
  * <p>The workflow is long-lived and rotates by generation, so the substrate
  * records neither an unbounded operation log nor a door that vanished on
  * restart: a container coming back opens the next generation, and an asker
- * finds it by probing. Asks are served one at a time per tenant, which is the
+ * finds it by probing. The generations a door has spent are let go as it
+ * opens the next, or the substrate would hold every one it ever served. Asks are served one at a time per tenant, which is the
  * cost of a door that is one workflow — the same serialisation the store's own
  * feed already imposes on a participant's cursor.
  */
@@ -82,7 +88,41 @@ public final class SubstrateCarrier implements StreamCarrier {
 
     /** The substrate's name for a tenant's door, by generation. */
     public static String workflowId(String tenant, int generation) {
-        return "dbo-lane-door-" + tenant + "-" + generation;
+        return application(tenant) + "-" + generation;
+    }
+
+    /** The application a tenant's door is to the substrate, which owns its generations. */
+    private static String application(String tenant) {
+        return "dbo-lane-door-" + tenant;
+    }
+
+    /**
+     * Every generation of a tenant's door the substrate still holds, by
+     * number.
+     *
+     * <p>Read from the substrate rather than counted up from the first,
+     * because the generations before the last two are let go: a count from
+     * one would find none and open the first again. Named by the door's
+     * application, since a listing is otherwise scoped to whoever lists, and
+     * an asker is an application of its own.
+     */
+    static NavigableMap<Integer, WorkflowStatus> generations(DBOS dbos, String tenant) {
+        String prefix = application(tenant) + "-";
+        NavigableMap<Integer, WorkflowStatus> held = new TreeMap<>();
+        for (WorkflowStatus status : dbos.listWorkflows(new ListWorkflowsInput()
+                .withWorkflowIdPrefix(prefix)
+                .withApplicationName(application(tenant))
+                .withLoadInput(false)
+                .withLoadOutput(false))) {
+            // A tenant whose code continues this one's shares the prefix, and
+            // its generations are not numbers here.
+            String number = status.workflowId().substring(prefix.length());
+            if (!number.isEmpty() && number.chars().allMatch(Character::isDigit)
+                    && number.length() < 10) {
+                held.put(Integer.parseInt(number), status);
+            }
+        }
+        return held;
     }
 
     /**
@@ -176,8 +216,11 @@ public final class SubstrateCarrier implements StreamCarrier {
                 nudges.set(0);
                 serving = opening;
                 try {
-                    dbos.startWorkflow(() -> flows.serve(tenant, opening),
-                            new StartWorkflowOptions(workflowId(tenant, opening))).getResult();
+                    WorkflowHandle<String, RuntimeException> open = dbos.startWorkflow(
+                            () -> flows.serve(tenant, opening),
+                            new StartWorkflowOptions(workflowId(tenant, opening)));
+                    letGoOfSpent(opening);
+                    open.getResult();
                 } catch (Exception failed) {
                     if (closing.get()) {
                         return;
@@ -201,22 +244,47 @@ public final class SubstrateCarrier implements StreamCarrier {
          * is the door an asker finds, sends to, and waits out its patience on.
          */
         private void closeWhatWasLeft(int opening) {
-            for (int earlier = 1; earlier < opening; earlier++) {
-                String id = workflowId(tenant, earlier);
-                Optional<WorkflowStatus> status = dbos.getWorkflowStatus(id);
-                if (status.isPresent() && isOpen(status.get())) {
-                    dbos.cancelWorkflow(id);
+            generations(dbos, tenant).headMap(opening).forEach((earlier, status) -> {
+                if (isOpen(status)) {
+                    dbos.cancelWorkflow(workflowId(tenant, earlier));
                 }
-            }
+            });
         }
 
         /** The first generation not already run: a restart continues the count. */
         private int nextGeneration() {
-            int generation = 1;
-            while (dbos.getWorkflowStatus(workflowId(tenant, generation)).isPresent()) {
-                generation++;
+            NavigableMap<Integer, WorkflowStatus> held = generations(dbos, tenant);
+            return held.isEmpty() ? 1 : held.lastKey() + 1;
+        }
+
+        /**
+         * Lets go of every finished generation before the one before the
+         * generation opening, with all it recorded.
+         *
+         * <p>Each is a generation's every step, message and event, about
+         * twenty megabytes, and nothing reads one again once it is over. The
+         * one before stays: an ask sent to it as it handed over is answered
+         * there or found closed, and either needs it standing. One generation
+         * a deletion, so a door that comes up over a month of them holds the
+         * substrate a generation at a time. Said quietly where the substrate
+         * will not: the next opening asks again.
+         */
+        private void letGoOfSpent(int opening) {
+            try {
+                for (Map.Entry<Integer, WorkflowStatus> spent
+                        : generations(dbos, tenant).headMap(opening - 1).entrySet()) {
+                    if (closing.get()) {
+                        return;
+                    }
+                    if (!isOpen(spent.getValue())) {
+                        dbos.deleteWorkflow(workflowId(tenant, spent.getKey()));
+                    }
+                }
+            } catch (RuntimeException notLetGo) {
+                org.slf4j.LoggerFactory.getLogger(SubstrateCarrier.class).debug(
+                        "tenant {}: spent generations of its door were not let go: {}",
+                        tenant, notLetGo.getMessage());
             }
-            return generation;
         }
 
         @Override
@@ -432,22 +500,19 @@ public final class SubstrateCarrier implements StreamCarrier {
         /** What the probe saw, for a refusal that explains itself. */
         private String generationsSeen() {
             StringBuilder seen = new StringBuilder();
-            for (int candidate = 1; candidate < 50; candidate++) {
-                Optional<WorkflowStatus> status =
-                        dbos.getWorkflowStatus(workflowId(tenant, candidate));
-                if (status.isEmpty()) {
-                    break;
-                }
-                seen.append(candidate).append('=').append(status.get().status()).append(' ');
-            }
+            generations(dbos, tenant).forEach((candidate, status) ->
+                    seen.append(candidate).append('=').append(status.status()).append(' '));
             return seen.length() == 0 ? "none" : seen.toString().trim();
         }
 
-        /** The door's current generation: the newest still pending, probed from the last known. */
+        /**
+         * The door's current generation: the newest still pending, probed
+         * from the last known, and read from the substrate where none is
+         * known or the one known has since been let go.
+         */
         private String door() {
-            int candidate = Math.max(generation, 1);
             String found = null;
-            while (true) {
+            for (int candidate = generation; candidate > 0; candidate++) {
                 Optional<WorkflowStatus> status =
                         dbos.getWorkflowStatus(workflowId(tenant, candidate));
                 if (status.isEmpty()) {
@@ -457,9 +522,18 @@ public final class SubstrateCarrier implements StreamCarrier {
                     found = workflowId(tenant, candidate);
                     generation = candidate;
                 }
-                candidate++;
             }
-            return found;
+            if (found != null) {
+                return found;
+            }
+            for (Map.Entry<Integer, WorkflowStatus> held
+                    : generations(dbos, tenant).descendingMap().entrySet()) {
+                if (isOpen(held.getValue())) {
+                    generation = held.getKey();
+                    return workflowId(tenant, held.getKey());
+                }
+            }
+            return null;
         }
 
         @Override

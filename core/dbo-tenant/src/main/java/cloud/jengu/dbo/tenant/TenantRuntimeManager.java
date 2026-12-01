@@ -6822,6 +6822,71 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return collected;
     }
 
+    /** How long a durable workflow the store finished is kept before it is let go. */
+    private volatile java.time.Duration finishedWorkflowsKept = java.time.Duration.ofDays(1);
+
+    /** The longest one substrate's schema is swept for in one round. */
+    private static final java.time.Duration FINISHED_WORKFLOWS_BUDGET =
+            java.time.Duration.ofSeconds(20);
+
+    /**
+     * How long the durable substrate keeps a workflow the store finished:
+     * long enough to read back what went wrong, and no longer.
+     */
+    public void finishedWorkflowsKept(java.time.Duration kept) {
+        this.finishedWorkflowsKept = java.util.Objects.requireNonNull(kept, "kept");
+    }
+
+    /**
+     * Lets go of the durable workflows the store finished longer ago than it
+     * keeps them, in every substrate it starts them in: each tenant's own,
+     * for its subscriptions and its doors and for its clock, the
+     * deployment's, and each fleet step's.
+     *
+     * <p>The substrate keeps every one for good otherwise, with all it
+     * recorded: on a place a month old that was twenty-five of its thirty-one
+     * gigabytes. One substrate failing is that substrate's, and each is swept
+     * for a bounded time, so a backlog drains over several rounds.
+     *
+     * @return how many were let go across all of them
+     */
+    public long letGoOfFinishedWorkflows() {
+        java.time.Instant endedBefore = java.time.Instant.now().minus(finishedWorkflowsKept);
+        Map<String, javax.sql.DataSource> substrates = new java.util.LinkedHashMap<>();
+        tenantDataSources.forEach((code, ds) -> substrates.put("tenant " + code, ds));
+        javax.sql.DataSource deployment = substrate;
+        if (deployment != null) {
+            substrates.put("the deployment", deployment);
+        }
+        stepSubstrates.forEach((step, ds) -> substrates.putIfAbsent("step " + step, ds));
+        java.util.Set<javax.sql.DataSource> swept = java.util.Collections.newSetFromMap(
+                new java.util.IdentityHashMap<>());
+        long removed = 0;
+        for (Map.Entry<String, javax.sql.DataSource> held : substrates.entrySet()) {
+            if (!swept.add(held.getValue())) {
+                continue;
+            }
+            for (String schema : java.util.List.of("dbos",
+                    cloud.jengu.dbo.stream.DbosStepScheduler.SCHEMA)) {
+                try {
+                    int let = cloud.jengu.dbo.stream.FinishedWorkflows.letGo(held.getValue(),
+                            schema, endedBefore, FINISHED_WORKFLOWS_BUDGET);
+                    removed += let;
+                    if (let > 0) {
+                        LOG.info("finished workflows let go: substrate={}, schema={}, removed={}",
+                                held.getKey(), schema, let);
+                    }
+                } catch (RuntimeException e) {
+                    // one substrate's failure never stops the others, and the
+                    // next round asks again
+                    LOG.warn("could not let go of the finished workflows of {} in {}",
+                            held.getKey(), schema, e);
+                }
+            }
+        }
+        return removed;
+    }
+
     /** The most work-feed events one tenant lets go of in one round. */
     private static final long PRUNED_PER_ROUND = 1_000_000;
 
@@ -8086,6 +8151,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
                         pruneSigningKeys();
                         lapseSessions();
                         pruneWorkFeeds();
+                        letGoOfFinishedWorkflows();
                         collectConfigurationGarbage();
                     }
                     Thread.sleep(pollMillis);

@@ -865,6 +865,11 @@ public final class Activator implements BundleActivator {
         if (recheck != null && !recheck.isBlank()) {
             manager.workingKeyRecheck(java.time.Duration.parse(recheck));
         }
+        // How long the durable substrate keeps a workflow the store finished.
+        String finishedKept = ctx.getProperty("dbo.substrate.finished.keep");
+        if (finishedKept != null && !finishedKept.isBlank()) {
+            manager.finishedWorkflowsKept(java.time.Duration.parse(finishedKept));
+        }
         String management = ctx.getProperty("dbo.tenant.management.spec");
         if (management != null && !management.isBlank()) {
             try {

@@ -596,6 +596,13 @@ public enum DboPromises implements Promise {
             + "substrate is answered within seconds: the door a run that is gone left open is "
             + "closed by the door that replaces it, and an ask sent to it is asked again of the "
             + "door now open rather than waited out."),
+    PROC_WHAT_THE_SUBSTRATE_KEEPS_OF_FINISHED_WORK_IS_BOUNDED("What the store's durable "
+            + "substrate keeps of its finished work is bounded, whatever the store has done. "
+            + "A door lets go of the generations it has spent, with everything each recorded, "
+            + "as it opens the next, keeping the one before, and its askers find it all the "
+            + "same; every other workflow the store started is let go a set time after it "
+            + "succeeded, failed or was cancelled, a day unless the operator sets another, a "
+            + "batch at a time. Work still pending or enqueued is kept whatever its age."),
     PROC_STARTING_WAITS_ON_NO_LANE("Registering a step, or attaching a lane, while the runner "
             + "runs never waits on a lane: each lane is told of the steps by its own loop, so "
             + "a framework starting is never held by a tenant that is slow to answer."),

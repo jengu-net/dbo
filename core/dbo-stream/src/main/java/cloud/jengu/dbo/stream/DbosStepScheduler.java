@@ -29,7 +29,8 @@ import java.util.UUID;
  */
 public final class DbosStepScheduler implements StepScheduler {
 
-    static final String SCHEMA = "dbos_starts";
+    /** The schema its schedules and their ticks are kept in. */
+    public static final String SCHEMA = "dbos_starts";
 
     @Override
     public Clock open(String tenant, DataSource database, Tick tick) {
