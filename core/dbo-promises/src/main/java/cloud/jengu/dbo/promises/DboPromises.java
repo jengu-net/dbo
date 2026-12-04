@@ -1289,6 +1289,12 @@ public enum DboPromises implements Promise {
             + "match — which would be a deployment approving its own widening. Never having "
             + "read a register is a different answer from having read a different one."),
 
+    PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO(
+            "A step a tenant's own declaration holds may name the purpose a slot it opens serves, "
+            + "and the tenant's register then carries a row of its own for that slot under that "
+            + "purpose: the work waits until the tenant agrees to the purpose, and the row is "
+            + "never required. A step naming no purpose puts no row on the register."),
+
     PROC_WORK_HANDED_TO_THE_PROVIDER_IS_ON_THE_TENANTS_REGISTER(
             "A tenant may declare that the work one of its steps lasts for is handed to the "
             + "service provider, and its register then carries a row of its own for the "

@@ -416,6 +416,36 @@ public final class FleetRegister {
     }
 
     /**
+     * The rows a tenant's own declaration puts on its register for the steps
+     * that name what their slots serve: one for each slot whose purpose the
+     * step, or the slot, names.
+     *
+     * <p><b>Not until approved, and never required.</b> A step the tenant's
+     * declaration holds may open its data for a purpose only once the tenant
+     * agreed to that purpose, as its handed work is: the purpose stands on its
+     * register beside the provider's, and the work waits for it. A step that
+     * names no purpose opens nothing a person agrees to and puts no row here; a
+     * step handing its work to the provider already has its rows.
+     */
+    public static List<Row> own(List<TenantSpec.Step> declared) {
+        List<Row> rows = new ArrayList<>();
+        for (TenantSpec.Step step : declared) {
+            if (step.handsToProvider()) {
+                continue;
+            }
+            step.slots().forEach((slot, type) -> {
+                TenantSpec.Purpose served = step.purposes().of(slot);
+                if (served != null) {
+                    rows.add(new Row(step.code(), slot, type, false,
+                            TenantSpec.FleetStep.Posture.NOT_UNTIL_APPROVED, Authority.TENANT,
+                            null, List.of(), null, served));
+                }
+            });
+        }
+        return List.copyOf(rows);
+    }
+
+    /**
      * The rows this tenant would read, from the deployment's declaration and
      * its own.
      *
