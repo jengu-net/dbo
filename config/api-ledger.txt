@@ -3488,6 +3488,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ST
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_SWEEP_HOLDS_EACH_REFERENCE_ONCE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_SWEEP_LETS_GO_OF_WHAT_IT_CLOSED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_TASK_SEARCH_LISTS_ROOTS_AND_PARTS:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_TENANT_ADMITS_OR_DECLINES_WHAT_IS_DONE_TO_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_TENANT_AUTHORISES_A_REGISTER_AND_SEES_IT_CHANGE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_TENANT_AUTHORISES_ITS_REGISTER_AT_ITS_DOOR:cloud.jengu.dbo.promises.DboPromises
@@ -5012,6 +5013,7 @@ cloud.jengu.dbo.tenant.FleetRegister                                   handed(Li
 cloud.jengu.dbo.tenant.FleetRegister                                   of(List,Set):List
 cloud.jengu.dbo.tenant.FleetRegister                                   of(List,Set,Function):List
 cloud.jengu.dbo.tenant.FleetRegister                                   ofZones(List,Function):List
+cloud.jengu.dbo.tenant.FleetRegister                                   own(List):List
 cloud.jengu.dbo.tenant.FleetRegister                                   serving(List,String):List
 cloud.jengu.dbo.tenant.FleetRegister                                   standing(List,Set,Map):Set
 cloud.jengu.dbo.tenant.FleetRegister                                   unapproved(List,Set):List

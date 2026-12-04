@@ -121,6 +121,39 @@ class WhatARegisterSaysTest {
     }
 
     @Test
+    @DisplayName("a tenant's own step naming what a slot it opens serves is a row of the tenant's "
+            + "own under that purpose, standing only once agreed; one naming nothing is no row")
+    @Proving(DboPromises.PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO)
+    void aTenantsOwnStepNamingAPurposeIsARowOfItsOwn() {
+        String lab = """
+                {"code":"lab","face":"r5",
+                 "purposes":{"order-patient":"A patient's code finds them in the lab system"},
+                 "types":[{"name":"Parameters","identity":"internal","handling":"operational"},
+                          {"name":"Communication","identity":"internal","handling":"operational"}],
+                 "steps":[{"code":"lab.order.place","slots":{"ask":"Parameters"},
+                   "writes":["Communication"]%s},
+                   {"code":"lab.order.read","slots":{"device":"Parameters"}}]}""";
+        List<FleetRegister.Row> none = FleetRegister.own(TenantSpec.parse(lab.formatted(""))
+                .steps());
+        List<FleetRegister.Row> rows = FleetRegister.own(TenantSpec.parse(
+                lab.formatted(",\"registerPurpose\":\"order-patient\"")).steps());
+
+        assertTrue(none.isEmpty(), "a step naming no purpose reached the register: " + none);
+        assertEquals(1, rows.size(), "the step naming a purpose put not one row: " + rows);
+        FleetRegister.Row row = rows.get(0);
+        assertEquals("lab.order.place", row.step());
+        assertEquals("ask", row.slot());
+        assertEquals("order-patient", row.purpose().code());
+        assertFalse(row.required(), "a tenant's own purpose was required");
+        assertEquals(TenantSpec.FleetStep.Posture.NOT_UNTIL_APPROVED, row.posture());
+        assertEquals(FleetRegister.Authority.TENANT, row.authority());
+        assertEquals(rows, FleetRegister.unapproved(rows, Set.of()),
+                "the step opened the tenant's data before the tenant agreed");
+        assertTrue(FleetRegister.unapproved(rows, Set.of(row.digest())).isEmpty(),
+                "agreeing to the row left it unapproved");
+    }
+
+    @Test
     @DisplayName("work a tenant hands to the provider is a row of the tenant's own, standing "
             + "only once authorised, and only work that lasts is handed, only to the provider")
     @Proving(DboPromises.PROC_WORK_HANDED_TO_THE_PROVIDER_IS_ON_THE_TENANTS_REGISTER)

@@ -2596,6 +2596,11 @@ public final class TenantRuntimeManager implements AutoCloseable {
         if (serving != null && !places.contains(tenant)) {
             rows.addAll(FleetRegister.handed(serving.spec().steps()));
         }
+        // The purposes its own steps open its data for, a place's as its origin's:
+        // the work a place performs waits for the tenant's word as the origin's does.
+        if (serving != null) {
+            rows.addAll(FleetRegister.own(serving.spec().steps()));
+        }
         rows.addAll(FleetRegister.ofZones(zones.chainOf(tenant), zones::permitted));
         return List.copyOf(rows);
     }
