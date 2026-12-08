@@ -244,7 +244,7 @@ final class ElementRecordProjection implements RecordProjection {
      * order; {@code status} is not, because it is the run's own and the whole
      * point is that it varies.
      */
-    private static String runTaskProfile() {
+    static String runTaskProfile() {
         return "{\"resourceType\":\"StructureDefinition\",\"url\":"
                 + Json.quoted(RUN_TASK_PROFILE)
                 + ",\"name\":\"DboRunAsTask\",\"status\":\"active\""

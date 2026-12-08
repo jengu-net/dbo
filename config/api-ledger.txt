@@ -3748,6 +3748,7 @@ cloud.jengu.dbo.promises.DboPromises                                   VER_FACE_
 cloud.jengu.dbo.promises.DboPromises                                   VER_ONE_READ_PER_REQUEST:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_PERSONALITY_OWNS_MEANING:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_SPECIFIED_VALIDATION:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   VER_TENANTS_COMING_UP_TOGETHER_EACH_RESOLVE_THEIR_PROFILES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_THE_FACE_SQL_SHIPS_WITH_THE_RELEASE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_TRANSITION_BY_CONVERTERS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_VALIDATION_WITHOUT_WRITING:cloud.jengu.dbo.promises.DboPromises
