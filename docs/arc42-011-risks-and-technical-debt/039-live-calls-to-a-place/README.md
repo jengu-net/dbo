@@ -3,7 +3,9 @@ about a second — a person searching a subject in a system only that place reac
 run, nothing of the question or the answer kept, each call checked at the place and recorded on its trail. Built
 already: a tenant's own step naming the purpose a slot serves is a row of its register
 (`PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO`), which a call's grant check reads. Next: the
-decision record, because the store holds no connection today and says so (1).**
+carrier — the place holds a plain HTTP request open to its origin, which answers it with a call
+([decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md)) — and a call as a step
+(2, 3).**
 
 # Live calls to a place
 
@@ -43,10 +45,10 @@ limiter, a WebSocket endpoint in core (its server is the JDK's `HttpServer`, whi
 
 | # | Step | State |
 |---|------|-------|
-| 1 | **The decision record**: a place holds a connection to its origin for calls, opened by the place as its lane is, carried by an SPI so core opens nothing; long-held plain HTTP (the place's request held until a call arrives, answered by its next request) against a WebSocket in the assembly's servlet container | NEXT |
-| 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | READY needs 1 |
-| 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | READY needs 1 |
-| 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | READY needs 1 |
+| 1 | **The decision record**: a place holds a connection to its origin for calls, opened by the place as its lane is, carried by an SPI so core opens nothing; long-held plain HTTP against a WebSocket | **DONE** 2026-12-08 — [decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md): long-held plain HTTP |
+| 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | NEXT |
+| 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | NEXT |
+| 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | READY |
 | 5 | **The membrane**: the kind declared at the place, the person's scope for its step and a role they hold, the register permitting its purpose, a rate per person and kind; the answer cut to its declared fields | READY needs 2, 3, 4 |
 | 6 | **The audit entry**: for every call answered or refused — who, in which role, which kind, when, the outcome, how many matched, the subject named only by the answering system's own reference — on the place's trail, home with the rest | READY needs 5 |
 | 7 | **A rate limiter**: per person and kind at the place, refusing past it, the refusal on the trail | READY needs 5 |
@@ -65,8 +67,9 @@ Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
   so the identity stays where it is held and the trail can still say who looked at whom there.
 - **A role per kind, and the tenant's agreed purpose behind it**: each kind names who may ask it, and the place refuses
   a kind whose purpose the tenant has not agreed.
-- **The place opens the connection** (assumed): places sit behind networks that accept nothing inward, as the lane
-  already assumes.
+- **The place opens the connection and holds a plain HTTP request open; the origin answers it with a call**
+  (decision 014): the store's server speaks no WebSocket and a place's network passes plain HTTP; one round trip more
+  per call is within its five seconds. A WebSocket carrier may come later behind the same SPI.
 
 ## Traps
 
