@@ -1,0 +1,91 @@
+**Open, and not started. A tenant's origin is to ask one of its places a short question and have the answer within
+about a second — a person searching a subject in a system only that place reaches, a device's state now — without a
+run, nothing of the question or the answer kept, each call checked at the place and recorded on its trail. Built
+already: a tenant's own step naming the purpose a slot serves is a row of its register
+(`PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO`), which a call's grant check reads. Next: the
+decision record, because the store holds no connection today and says so (1).**
+
+# Live calls to a place
+
+Issue: none yet.
+
+## Where it stands
+
+Everything that crosses between a tenant's origin and its places today is pulled by the place: it polls its origin
+over plain HTTP (`HttpLane`, the verbs in `LaneVerbs`), reads its feeds through `Origin`, and pushes its trail home
+(`TrailPusher` → `PlaceTrails`). `Lanes` states the stance: there is no channel, and the store never opens a
+connection outwards. Work crosses as runs: guaranteed, retried, recorded, seconds apart.
+
+A question a person types and refines is not work. Run per search, it would be slow and would keep what was asked and
+answered; asked of the place's own pages, it is not where the person works. This item adds a second, narrower crossing
+beside the lane: the origin asks, the place answers in the same exchange, and the only thing kept is an audit entry
+saying that the call happened.
+
+What exists to build on:
+
+- **The register's standing at a place**: `RegisterStanding.now().permits(purpose)`, read at a place from the
+  replicated `authorisation` feed (`StandingWatch`); a tenant's own step naming a purpose is a row of its own
+  (`FleetRegister.own`).
+- **Trusting another authority's tokens**: `TenantAuthority.trust(issuer, jwks, admits, people)`, as a managed tenant
+  trusts its provider's authority. A place's authority signs with its own keys only (`ensureSigningKey` on every node)
+  and signs people in with a handed PIN verifier; it verifies no token its origin issued.
+- **Who may take a step**: a person's `PractitionerRole`s reach steps as `work/<step>` scopes through `RoleGrant`s,
+  checked by `StepSurface.claim`.
+- **An entry on a place's trail that goes home**: `AuditProjection.Recorder.recordCustom`, carried by `TrailPusher`
+  and replayed once at the origin (`SYNC_WHAT_WAS_SAID_OF_A_PLACES_WORK_GOES_HOME_WITH_IT`).
+- **A carrier of asks and answers**: `StreamCarrier`, with WebSocket carriers in the sample applications — worker to
+  tenant, through the servlet container, never in core.
+
+What does not exist: any connection a place holds open to its origin, any way for an origin to ask a place, a rate
+limiter, a WebSocket endpoint in core (its server is the JDK's `HttpServer`, which speaks none).
+
+## The sequence
+
+| # | Step | State |
+|---|------|-------|
+| 1 | **The decision record**: a place holds a connection to its origin for calls, opened by the place as its lane is, carried by an SPI so core opens nothing; long-held plain HTTP (the place's request held until a call arrives, answered by its next request) against a WebSocket in the assembly's servlet container | NEXT |
+| 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | READY needs 1 |
+| 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | READY needs 1 |
+| 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | READY needs 1 |
+| 5 | **The membrane**: the kind declared at the place, the person's scope for its step and a role they hold, the register permitting its purpose, a rate per person and kind; the answer cut to its declared fields | READY needs 2, 3, 4 |
+| 6 | **The audit entry**: for every call answered or refused — who, in which role, which kind, when, the outcome, how many matched, the subject named only by the answering system's own reference — on the place's trail, home with the rest | READY needs 5 |
+| 7 | **A rate limiter**: per person and kind at the place, refusing past it, the refusal on the trail | READY needs 5 |
+| 8 | **Proof on a harness origin and place**, a promise per behaviour, naming no consumer | READY needs 3–7 |
+
+Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
+
+## Decisions
+
+- **Calls only read; work writes.** What changes data stays a run, guaranteed and recorded; a call is fast and kept
+  nowhere.
+- **A call waits 5 seconds**, then the asker is told the place did not answer.
+- **Calls have a connection of their own beside the lane**: the lane catches up in sweeps that can run long, and a call
+  waiting a second must never queue behind one; either may fail without the other.
+- **The audit entry names the subject by the answering system's own reference**, never by an identifying code or name,
+  so the identity stays where it is held and the trail can still say who looked at whom there.
+- **A role per kind, and the tenant's agreed purpose behind it**: each kind names who may ask it, and the place refuses
+  a kind whose purpose the tenant has not agreed.
+- **The place opens the connection** (assumed): places sit behind networks that accept nothing inward, as the lane
+  already assumes.
+
+## Traps
+
+- **The store's stance is that it holds no channel** (`Lanes`): this item changes it, so the decision record says so
+  in as many words, and the carrier stays outside core as every network transport does.
+- **A place verifies no token its origin issued**: its keys are its own and not replicated. Trusting the origin for
+  calls must not become a sign-in on the place's pages.
+- **The JDK `HttpServer` speaks no WebSocket**: a WebSocket carrier lives only in an assembly with a servlet container;
+  long-held HTTP works on the shared server as the lane does.
+- **Nothing limits a rate today**: the planned `TEN_FAIRNESS_QUOTAS` is not this, and the first limiter decides where
+  counts live on a place that restarts.
+
+## Not done here
+
+- Writes over a call.
+- A place asking its origin, or one place asking another.
+- A place's own pages asking the same kinds locally while its origin is away.
+
+## Proof
+
+None yet. The model for the harness: `ASecondPlaceComesUpFromItsOriginIT` (two nodes, the place on its own Postgres,
+the lane credential, a sync round).
