@@ -491,8 +491,8 @@ public final class ElementVersion {
     ElementPayloads payloadsFor(Terms terms, java.util.List<String> profiles,
             java.util.List<String> maps) {
         try {
-            return new ElementPayloads(new TenantContext(context(), terms, profiles, maps),
-                    terms);
+            return new ElementPayloads(
+                    FaceBase.assembled(() -> new TenantContext(context(), terms, profiles, maps)), terms);
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(
                     "cannot derive a tenant context from the shared " + code + " context", e);
@@ -539,7 +539,7 @@ public final class ElementVersion {
     ElementPayloads payloadsFor(Terms terms, cloud.jengu.dbo.core.api.ObjectStore store) {
         try {
             FaceBase base = FaceBase.of(fhirVersion, store);
-            return new ElementPayloads(new TenantContext(base, terms, store), terms);
+            return new ElementPayloads(FaceBase.assembled(() -> new TenantContext(base, terms, store)), terms);
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(
                     "cannot derive a tenant context from the records of " + code, e);

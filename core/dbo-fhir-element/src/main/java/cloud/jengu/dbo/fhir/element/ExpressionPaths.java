@@ -81,9 +81,9 @@ final class ExpressionPaths {
 
         private static FHIRPathEngine engine() {
             try {
-                return new FHIRPathEngine(
-                        new org.hl7.fhir.r5.context.SimpleWorkerContext.SimpleWorkerContextBuilder()
-                                .fromNothing());
+                return new FHIRPathEngine(FaceBase.assembled(
+                        () -> new org.hl7.fhir.r5.context.SimpleWorkerContext.SimpleWorkerContextBuilder()
+                                .fromNothing()));
             } catch (Exception unavailable) {
                 throw new IllegalStateException(
                         "the toolchain's expression parser could not be built, so no expression "
