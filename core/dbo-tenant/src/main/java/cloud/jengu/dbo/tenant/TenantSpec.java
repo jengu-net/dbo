@@ -312,12 +312,44 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
         return false;
     }
 
+    /**
+     * @param live what a step answered live carries back, or null for work: a
+     *             call a person asks of a place and has answered in the same
+     *             exchange, kept nowhere (item 039)
+     */
     public record Step(String code, java.util.Map<String, String> slots,
             java.util.Set<String> writes, cloud.jengu.dbo.core.process.RetryPolicy retry,
             cloud.jengu.dbo.core.process.AutomationCriterion automate, Answer answer,
             Starts starts, boolean lasts, Awaits awaits, java.util.Set<String> secrets,
             boolean handsToProvider, List<String> holdersStart, Purposes purposes,
-            List<String> readsHeldTo) {
+            List<String> readsHeldTo, Live live) {
+
+        /** Work, not a call answered live. */
+        public Step(String code, java.util.Map<String, String> slots,
+                java.util.Set<String> writes, cloud.jengu.dbo.core.process.RetryPolicy retry,
+                cloud.jengu.dbo.core.process.AutomationCriterion automate, Answer answer,
+                Starts starts, boolean lasts, Awaits awaits, java.util.Set<String> secrets,
+                boolean handsToProvider, List<String> holdersStart, Purposes purposes,
+                List<String> readsHeldTo) {
+            this(code, slots, writes, retry, automate, answer, starts, lasts, awaits, secrets,
+                    handsToProvider, holdersStart, purposes, readsHeldTo, null);
+        }
+
+        /** Whether a person's call is answered by this step live, rather than work run. */
+        public boolean answeredLive() {
+            return live != null;
+        }
+
+        /**
+         * What a step answered live carries back: the fields of its answer, and
+         * nothing else of what the place reached. Its slots are what it is asked.
+         */
+        public record Live(List<String> answers) {
+
+            public Live {
+                answers = List.copyOf(answers);
+            }
+        }
 
         /** Work whose automation reads no record held to an organisation. */
         public Step(String code, java.util.Map<String, String> slots,
@@ -1574,12 +1606,13 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
                             + "' hands its work to '" + handsTo + "', and work is handed to "
                             + "the provider or to nobody");
                 }
+                Step.Live live = live(code, stepCode, step);
                 steps.add(new Step(stepCode, slots, writes, retry, automate,
                         answer(code, stepCode, step, policies), starts, Json.bool(step, "lasts"),
                         awaits, Set.copyOf(Json.strings(step, "secrets")), handsTo != null,
                         Json.strings(step, "holdersStart"),
                         purposesOf(code, stepCode, step, declaredPurposes),
-                        Json.strings(step, "readsHeldTo")));
+                        Json.strings(step, "readsHeldTo"), live));
             }
         }
         // What a holder of handed work may start is one of this tenant's
@@ -2071,6 +2104,39 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
             });
         }
         return declared;
+    }
+
+    /**
+     * A step answered live, from {@code live: {answers: [...]}}: a call only
+     * reads, so a step answered live that writes, starts, retries, lasts, is
+     * automated, awaits anything but its records or hands its work to anybody
+     * is refused where it was written — each would make a call something kept.
+     * It names at least one field of its answer, and takes at least one slot.
+     */
+    private static Step.Live live(String code, String stepCode, Object step) {
+        Object node = Json.objOpt(step, "live");
+        if (node == null) {
+            return null;
+        }
+        List<String> answers = Json.strings(node, "answers");
+        String refused = answers.isEmpty() ? "names no field of its answer"
+                : !(Json.objOpt(step, "slots") instanceof java.util.Map<?, ?> slots)
+                        || slots.isEmpty() ? "is asked nothing"
+                : Json.objOpt(step, "writes") != null ? "writes"
+                : Json.objOpt(step, "starts") != null ? "starts work"
+                : Json.objOpt(step, "retry") != null ? "is retried"
+                : Json.bool(step, "lasts") ? "lasts"
+                : Json.objOpt(step, "automate") != null ? "is automated"
+                : Json.strOpt(step, "awaits") != null ? "awaits"
+                : Json.strOpt(step, "handsTo") != null ? "hands its work on"
+                : !Json.strings(step, "holdersStart").isEmpty() ? "lets its holders start work"
+                : null;
+        if (refused != null) {
+            throw new IllegalArgumentException(code + ": step '" + stepCode
+                    + "' is answered live and " + refused + "; a call only reads, and is kept "
+                    + "nowhere");
+        }
+        return new Step.Live(answers);
     }
 
     /**

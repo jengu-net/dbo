@@ -4,8 +4,8 @@ run, nothing of the question or the answer kept, each call checked at the place 
 already: a tenant's own step naming the purpose a slot serves is a row of its register
 (`PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO`), which a call's grant check reads. Next: the
 carrier — the place holds a plain HTTP request open to its origin, which answers it with a call
-([decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md)) — and a call as a step
-(2, 3).**
+([decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md)) (3); a call is a
+step the tenant declares answered live (2, done).**
 
 # Live calls to a place
 
@@ -46,7 +46,7 @@ limiter, a WebSocket endpoint in core (its server is the JDK's `HttpServer`, whi
 | # | Step | State |
 |---|------|-------|
 | 1 | **The decision record**: a place holds a connection to its origin for calls, opened by the place as its lane is, carried by an SPI so core opens nothing; long-held plain HTTP against a WebSocket | **DONE** 2026-12-08 — [decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md): long-held plain HTTP |
-| 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | NEXT |
+| 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | **DONE** 2026-12-08 — `live: {answers: [...]}` on a step (`TenantSpec.Step.Live`); one that writes, starts, retries, lasts, is automated, awaits, is handed on or lets its holders start work is refused where it was written; its purpose is a register row as for any own step (`PROC_A_STEP_ANSWERED_LIVE_ONLY_READS`, `AStepAnsweredLiveOnlyReadsTest`) |
 | 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | NEXT |
 | 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | READY |
 | 5 | **The membrane**: the kind declared at the place, the person's scope for its step and a role they hold, the register permitting its purpose, a rate per person and kind; the answer cut to its declared fields | READY needs 2, 3, 4 |
@@ -90,5 +90,6 @@ Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
 
 ## Proof
 
-None yet. The model for the harness: `ASecondPlaceComesUpFromItsOriginIT` (two nodes, the place on its own Postgres,
+`./gradlew :core:dbo-tenant:test --tests '*AStepAnsweredLiveOnlyReadsTest'` — a call declared, and refused where it
+would keep anything. The model for the harness: `ASecondPlaceComesUpFromItsOriginIT` (two nodes, the place on its own Postgres,
 the lane credential, a sync round).

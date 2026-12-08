@@ -3477,6 +3477,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RU
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_SLOT_IS_REFERRED_OR_GIVEN_AND_MAY_REPEAT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STARTED_RUN_IS_KEPT_AS_LONG_AS_ITS_STEP_SAYS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STARTED_RUN_IS_ONE_PER_OCCASION:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_ANSWERED_LIVE_ONLY_READS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_CODE_BELONGS_TO_ONE_LEVEL:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_GRANTS_THE_RIGHT_TO_OVERRIDE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_SAYS_WHEN_IT_STARTS_ITSELF:cloud.jengu.dbo.promises.DboPromises
@@ -5527,6 +5528,7 @@ cloud.jengu.dbo.tenant.TenantSpec.Starts.Where                         enum
 cloud.jengu.dbo.tenant.TenantSpec.Starts.Where                         valueOf(String):cloud.jengu.dbo.tenant.TenantSpec.Starts.Where
 cloud.jengu.dbo.tenant.TenantSpec.Starts.Where                         values():cloud.jengu.dbo.tenant.TenantSpec.Starts.Where[]
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 answer():cloud.jengu.dbo.tenant.TenantSpec.Answer
+cloud.jengu.dbo.tenant.TenantSpec.Step                                 answeredLive():boolean
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 automate():cloud.jengu.dbo.core.process.AutomationCriterion
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 awaits():cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 code():String
@@ -5535,6 +5537,7 @@ cloud.jengu.dbo.tenant.TenantSpec.Step                                 handsToPr
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 hashCode():int
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 holdersStart():List
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 lasts():boolean
+cloud.jengu.dbo.tenant.TenantSpec.Step                                 live():cloud.jengu.dbo.tenant.TenantSpec.Step.Live
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map)
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set)
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set,cloud.jengu.dbo.core.process.RetryPolicy,cloud.jengu.dbo.core.process.AutomationCriterion)
@@ -5547,6 +5550,7 @@ cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(Strin
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set,cloud.jengu.dbo.core.process.RetryPolicy,cloud.jengu.dbo.core.process.AutomationCriterion,cloud.jengu.dbo.tenant.TenantSpec.Answer,cloud.jengu.dbo.tenant.TenantSpec.Starts,boolean,cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits,Set,boolean,List)
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set,cloud.jengu.dbo.core.process.RetryPolicy,cloud.jengu.dbo.core.process.AutomationCriterion,cloud.jengu.dbo.tenant.TenantSpec.Answer,cloud.jengu.dbo.tenant.TenantSpec.Starts,boolean,cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits,Set,boolean,List,cloud.jengu.dbo.tenant.TenantSpec.Purposes)
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set,cloud.jengu.dbo.core.process.RetryPolicy,cloud.jengu.dbo.core.process.AutomationCriterion,cloud.jengu.dbo.tenant.TenantSpec.Answer,cloud.jengu.dbo.tenant.TenantSpec.Starts,boolean,cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits,Set,boolean,List,cloud.jengu.dbo.tenant.TenantSpec.Purposes,List)
+cloud.jengu.dbo.tenant.TenantSpec.Step                                 new(String,Map,Set,cloud.jengu.dbo.core.process.RetryPolicy,cloud.jengu.dbo.core.process.AutomationCriterion,cloud.jengu.dbo.tenant.TenantSpec.Answer,cloud.jengu.dbo.tenant.TenantSpec.Starts,boolean,cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits,Set,boolean,List,cloud.jengu.dbo.tenant.TenantSpec.Purposes,List,cloud.jengu.dbo.tenant.TenantSpec.Step.Live)
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 purposes():cloud.jengu.dbo.tenant.TenantSpec.Purposes
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 readsHeldTo():List
 cloud.jengu.dbo.tenant.TenantSpec.Step                                 record
@@ -5562,6 +5566,12 @@ cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits                          RECORDS:c
 cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits                          enum
 cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits                          valueOf(String):cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits
 cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits                          values():cloud.jengu.dbo.tenant.TenantSpec.Step.Awaits[]
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            answers():List
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            equals(Object):boolean
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            hashCode():int
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            new(List)
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            record
+cloud.jengu.dbo.tenant.TenantSpec.Step.Live                            toString():String
 cloud.jengu.dbo.tenant.TenantSpec.Terms                                equals(Object):boolean
 cloud.jengu.dbo.tenant.TenantSpec.Terms                                hashCode():int
 cloud.jengu.dbo.tenant.TenantSpec.Terms                                name():String
