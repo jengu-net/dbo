@@ -2607,6 +2607,10 @@ public enum DboPromises implements Promise {
             + "root holds is findable by canonical url like any other record. It exists so "
             + "that a version can be subscribed to like a zone rather than loaded into a "
             + "node."),
+    VER_TENANTS_COMING_UP_TOGETHER_EACH_RESOLVE_THEIR_PROFILES(
+            "Tenants coming up together on one face each have their own profiles resolved against the "
+            + "face's definitions as if each came up alone: none is refused because another came up at "
+            + "the same moment, and none leaves the face unable to resolve a profile after it."),
     VER_AN_EXPRESSION_THAT_YIELDS_A_VALUE_IS_COMPILED(
             "The compiler expresses a path that yields a value or a collection — a search "
             + "expression, a rule's operand, a map's source — not only one that answers true "

@@ -75,6 +75,38 @@ final class FaceBase {
     private static final java.util.concurrent.locks.ReentrantLock BUILDING =
             new java.util.concurrent.locks.ReentrantLock();
 
+    /**
+     * Held while a worker context is built — a tenant's over a base, a base, a version's carried definitions — and
+     * while a tenant's own profiles are snapshotted into it.
+     *
+     * <p>One for the node, because what it guards is the node's: a tenant's copy of a base shares the base's
+     * definitions as the same objects, and generating a profile's snapshot writes onto the definitions it derives
+     * from, so two tenants snapshotting at once can leave a shared definition carrying a marker twice — and every
+     * snapshot after it fails, at every tenant on the face, until the process restarts. And every context the
+     * toolchain builds opens its terminology cache in the same folder under the system's temporary directory and
+     * empties it, so two built at once remove each other's files. Found by tenants coming up together, as a node
+     * brings up every tenant it holds when it starts.
+     *
+     * <p>A lock, not a monitor, for the reason {@link #BUILDING} is one.
+     */
+    private static final java.util.concurrent.locks.ReentrantLock ASSEMBLING =
+            new java.util.concurrent.locks.ReentrantLock();
+
+    /** Something built with {@link #ASSEMBLING} held. */
+    interface Assembly<T> {
+        T build() throws IOException;
+    }
+
+    /** What the assembly builds, no other context being built or snapshotted on this node meanwhile. */
+    static <T> T assembled(Assembly<T> assembly) throws IOException {
+        ASSEMBLING.lock();
+        try {
+            return assembly.build();
+        } finally {
+            ASSEMBLING.unlock();
+        }
+    }
+
     private final String fhirVersion;
     private final Rows context;
     // Weak: a tenant taken down is a shelf that is gone, and the base must
@@ -139,7 +171,7 @@ final class FaceBase {
     private static FaceBase build(String fhirVersion, ObjectStore store) {
         try {
             BUILDS.incrementAndGet();
-            Rows context = new Rows(fhirVersion);
+            Rows context = assembled(() -> new Rows(fhirVersion));
             FaceBase base = new FaceBase(fhirVersion, context);
             base.join(store);
             long began = System.currentTimeMillis();

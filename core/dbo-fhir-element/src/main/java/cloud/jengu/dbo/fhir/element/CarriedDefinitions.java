@@ -140,7 +140,7 @@ public final class CarriedDefinitions {
      */
     public static SimpleWorkerContext offeredFor(String fhirVersion) {
         try {
-            FaceBase.Rows context = new FaceBase.Rows(fhirVersion);
+            FaceBase.Rows context = FaceBase.assembled(() -> new FaceBase.Rows(fhirVersion));
             java.util.Map<String, String> fileOf = new java.util.HashMap<>();
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (Carried carried : definitionPackages(fhirVersion)) {
@@ -211,10 +211,10 @@ public final class CarriedDefinitions {
             for (Carried carried : packages) {
                 NpmPackage npm = NpmPackage.fromPackage(open(carried));
                 if (context == null) {
-                    context = new SimpleWorkerContext.SimpleWorkerContextBuilder()
+                    context = FaceBase.assembled(() -> new SimpleWorkerContext.SimpleWorkerContextBuilder()
                             .withAllowLoadingDuplicates(true)
                             .fromPackage(npm, new WithoutNarrative(
-                                    ValidatorUtils.loaderForVersion(npm.fhirVersion())), true);
+                                    ValidatorUtils.loaderForVersion(npm.fhirVersion())), true));
                 } else {
                     context.loadFromPackage(npm, new WithoutNarrative(
                             ValidatorUtils.loaderForVersion(npm.fhirVersion())));
