@@ -109,6 +109,14 @@ public final class DboTenants {
                 forTenant(tenant));
     }
 
+    /**
+     * A tenant's calls to its places (decision 014): a short question asked of one of them and answered in the same
+     * exchange, or said at once not to be connected. Empty for a tenant this node does not serve.
+     */
+    public Optional<cloud.jengu.dbo.runner.transport.PlaceCalls> calls(String tenant) {
+        return runtime.lookup().one(cloud.jengu.dbo.runner.transport.PlaceCalls.class, forTenant(tenant));
+    }
+
     private static String forTenant(String tenant) {
         return "(tenant=" + tenant + ")";
     }

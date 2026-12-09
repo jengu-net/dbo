@@ -558,7 +558,36 @@ public class WireLane implements Lane {
                 return named;
             }
         };
+        cloud.jengu.dbo.runner.transport.Calls calls = (kinds, answered) -> {
+            Map<String, Object> body = verb();
+            body.put(LaneVerbs.KINDS, List.copyOf(kinds));
+            body.put(LaneVerbs.QUIET_MILLIS,
+                    cloud.jengu.dbo.runner.transport.PlaceCalls.QUIET.toMillis());
+            if (answered != null) {
+                Map<String, Object> answer = new LinkedHashMap<>();
+                answer.put(LaneVerbs.KEY, answered.key());
+                answer.put(LaneVerbs.FIELDS, RecordWire.encode(answered.fields()));
+                if (answered.failure() != null) {
+                    answer.put(LaneVerbs.FAILURE, answered.failure());
+                }
+                body.put(LaneVerbs.ANSWERED, answer);
+            }
+            Map<?, ?> said = post(LaneVerbs.CALLS, body) instanceof Map<?, ?> map ? map : Map.of();
+            if (!(said.get(LaneVerbs.CALL) instanceof Map<?, ?> call)) {
+                return java.util.Optional.empty();
+            }
+            Map<String, Object> slots = cloud.jengu.dbo.runner.transport.CallAnswer.fieldsOf(
+                    call.get(LaneVerbs.SLOTS));
+            return java.util.Optional.of(new cloud.jengu.dbo.runner.transport.Call(
+                    String.valueOf(call.get(LaneVerbs.KEY)), String.valueOf(call.get(LaneVerbs.KIND)),
+                    slots));
+        };
         return new cloud.jengu.dbo.runner.transport.Origin() {
+            @Override
+            public cloud.jengu.dbo.runner.transport.Calls calls() {
+                return calls;
+            }
+
             @Override
             public cloud.jengu.dbo.runner.transport.Trail trail() {
                 return trail;

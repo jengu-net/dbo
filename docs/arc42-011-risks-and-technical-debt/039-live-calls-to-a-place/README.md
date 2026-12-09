@@ -1,11 +1,9 @@
-**Open, and not started. A tenant's origin is to ask one of its places a short question and have the answer within
+**Building, 2026-12-10. A tenant's origin is to ask one of its places a short question and have the answer within
 about a second — a person searching a subject in a system only that place reaches, a device's state now — without a
-run, nothing of the question or the answer kept, each call checked at the place and recorded on its trail. Built
-already: a tenant's own step naming the purpose a slot serves is a row of its register
-(`PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO`), which a call's grant check reads. Next: the
-carrier — the place holds a plain HTTP request open to its origin, which answers it with a call
-([decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md)) (3); a call is a
-step the tenant declares answered live (2, done).**
+run, nothing of the question or the answer kept, each call checked at the place and recorded on its trail. A call is a
+step the tenant declares answered live (2), carried over a request the place holds open at its origin and answered
+within five seconds, or the asker told at once the place is not connected (3). Next: the person verified at the place
+for calls only (4), then the membrane every call passes (5).**
 
 # Live calls to a place
 
@@ -47,14 +45,14 @@ limiter, a WebSocket endpoint in core (its server is the JDK's `HttpServer`, whi
 |---|------|-------|
 | 1 | **The decision record**: a place holds a connection to its origin for calls, opened by the place as its lane is, carried by an SPI so core opens nothing; long-held plain HTTP against a WebSocket | **DONE** 2026-12-08 — [decision 014](../../arc42-009-architecture-decisions/014-a-place-holds-a-request-open-for-calls.md): long-held plain HTTP |
 | 2 | **A call is a step**: a step the declaration holds answers live (its slots the fields in, its answer's fields declared), so who may ask is the step's scopes, and the purpose its slot serves is its register row (step 2 of the register work, built) | **DONE** 2026-12-08 — `live: {answers: [...]}` on a step (`TenantSpec.Step.Live`); one that writes, starts, retries, lasts, is automated, awaits, is handed on or lets its holders start work is refused where it was written; its purpose is a register row as for any own step (`PROC_A_STEP_ANSWERED_LIVE_ONLY_READS`, `AStepAnsweredLiveOnlyReadsTest`) |
-| 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | NEXT |
+| 3 | **The carrier**: the place opens and holds the connection, re-opens it when it drops; the origin's door accepts it with the place's lane credential; calls by key, an answer within 5 seconds or the asker is told the place did not answer | **DONE** 2026-12-10 — the `calls` verb on the lane's door, admitted by the place scope; the origin's `PlaceCalls` (per place, the request held and the calls waiting, in memory) asked through `DboTenants.calls` or the `PlaceCalls` service; the place's `CallLine` through its `Origin.calls()`, opened while something answers a kind (`Calls.Answerer`, a registered service), re-opened after a drop waiting 1 s doubling to 60 s (`SYNC_A_PLACE_ANSWERS_ITS_ORIGINS_CALL_WITHIN_SECONDS`, `SYNC_A_CALL_TO_A_PLACE_THAT_CANNOT_ANSWER_IS_TOLD_SO`, `SYNC_A_PLACE_HOLDS_ITS_LINE_FOR_CALLS_AGAIN_AFTER_IT_DROPS`; `AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest` over a real door and `HttpLane`, mutation-checked) |
 | 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | READY |
 | 5 | **The membrane**: the kind declared at the place, the person's scope for its step and a role they hold, the register permitting its purpose, a rate per person and kind; the answer cut to its declared fields | READY needs 2, 3, 4 |
 | 6 | **The audit entry**: for every call answered or refused — who, in which role, which kind, when, the outcome, how many matched, the subject named only by the answering system's own reference — on the place's trail, home with the rest | READY needs 5 |
 | 7 | **A rate limiter**: per person and kind at the place, refusing past it, the refusal on the trail | READY needs 5 |
 | 8 | **Proof on a harness origin and place**, a promise per behaviour, naming no consumer | READY needs 3–7 |
 
-Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
+Critical path: 4 → 5 → 6, 7 → 8.
 
 ## Decisions
 
@@ -72,6 +70,13 @@ Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
   per call is within its five seconds. A WebSocket carrier may come later behind the same SPI.
 
 ## Traps
+
+- **A held request holds a handler thread**: the store's servers run every exchange on a virtual thread, which is
+  what makes a request per place affordable; a server given a bounded pool would run out of threads with its places.
+- **The answerer is not yet the step's**: a place answers a kind through `Calls.Answerer`, a service a host registers,
+  and nothing yet checks the asker, the purpose or the fields (4, 5); a call reaches whatever answers its kind.
+- **A place answering no kind holds no line**: `CallLine` opens only while something answers, so an origin asking
+  such a place is told at once it is not connected.
 
 - **The store's stance is that it holds no channel** (`Lanes`): this item changes it, so the decision record says so
   in as many words, and the carrier stays outside core as every network transport does.
@@ -91,5 +96,6 @@ Critical path: 1 → 2, 3, 4 → 5 → 6, 7 → 8.
 ## Proof
 
 `./gradlew :core:dbo-tenant:test --tests '*AStepAnsweredLiveOnlyReadsTest'` — a call declared, and refused where it
-would keep anything. The model for the harness: `ASecondPlaceComesUpFromItsOriginIT` (two nodes, the place on its own Postgres,
+would keep anything. `./gradlew :core:dbo-runner:test --tests '*AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest'` —
+a call carried over a real door and answered, refused, given up on, and its line opened again. The model for the harness: `ASecondPlaceComesUpFromItsOriginIT` (two nodes, the place on its own Postgres,
 the lane credential, a sync round).

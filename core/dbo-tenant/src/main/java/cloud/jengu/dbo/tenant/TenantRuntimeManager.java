@@ -558,6 +558,59 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return java.util.Optional.ofNullable(verbServices.get(code));
     }
 
+    private final Map<String, cloud.jengu.dbo.runner.transport.PlaceCalls> placeCalls =
+            new ConcurrentHashMap<>();
+
+    /**
+     * The calls a tenant makes to its places (decision 014): asked here, answered by the place over the request it
+     * holds open, or said at once not to be connected. Empty for a tenant this node does not serve.
+     */
+    public java.util.Optional<cloud.jengu.dbo.runner.transport.PlaceCalls> calls(String code) {
+        return java.util.Optional.ofNullable(placeCalls.get(code));
+    }
+
+    private final java.util.Set<cloud.jengu.dbo.runner.transport.Calls.Answerer> answerers =
+            ConcurrentHashMap.newKeySet();
+    private final Map<String, cloud.jengu.dbo.runner.transport.Calls> callsFrom = new ConcurrentHashMap<>();
+    private final Map<String, cloud.jengu.dbo.runner.transport.CallLine> callLines = new ConcurrentHashMap<>();
+
+    /** What this node answers calls of a kind with, at every place it serves. */
+    public void answers(cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+        answerers.add(answerer);
+        callsFrom.keySet().forEach(this::holdTheLine);
+    }
+
+    /** An answerer gone: its kind is no longer answered here. */
+    public void answersNoMore(cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+        answerers.remove(answerer);
+        callsFrom.keySet().forEach(this::holdTheLine);
+    }
+
+    /**
+     * The line a place holds for its origin's calls, or null when the link carries none or is let go. The place holds
+     * it open while something here answers a kind.
+     */
+    void callsThrough(String place, cloud.jengu.dbo.runner.transport.Calls calls) {
+        if (calls == null) {
+            callsFrom.remove(place);
+        } else {
+            callsFrom.put(place, calls);
+        }
+        holdTheLine(place);
+    }
+
+    private synchronized void holdTheLine(String place) {
+        cloud.jengu.dbo.runner.transport.CallLine held = callLines.remove(place);
+        if (held != null) {
+            held.close();
+        }
+        cloud.jengu.dbo.runner.transport.Calls calls = callsFrom.get(place);
+        if (calls != null && !answerers.isEmpty()) {
+            callLines.put(place, cloud.jengu.dbo.runner.transport.CallLine.open(place, calls,
+                    java.util.List.copyOf(answerers)));
+        }
+    }
+
     /**
      * Carriers a host registered for the stream protocol, and the door each
      * holds open per tenant.
@@ -5672,9 +5725,14 @@ public final class TenantRuntimeManager implements AutoCloseable {
             // host carries the verbs over itself.
             WorkGrants workGrants = new WorkGrants(authority);
             final String placeOf = spec.code();
+            // The calls this tenant makes to its places, held here in memory
+            // and answered over the requests its places hold open
+            // (decision 014): nothing of a call outlives its answer.
+            cloud.jengu.dbo.runner.transport.PlaceCalls toItsPlaces = placeCalls.computeIfAbsent(
+                    spec.code(), code -> new cloud.jengu.dbo.runner.transport.PlaceCalls());
             cloud.jengu.dbo.runner.transport.LaneVerbService verbs =
                     new cloud.jengu.dbo.runner.transport.LaneVerbService(workGrants,
-                            workGrants, laneFactory, () -> placeServedBy(placeOf));
+                            workGrants, laneFactory, () -> placeServedBy(placeOf), toItsPlaces);
             verbServices.put(spec.code(), verbs);
             openTheDoorIfWanted(spec.code(), authority, verbs, claimable);
             // And on every carrier a host registered, which chose to carry
@@ -8282,6 +8340,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        callLines.values().forEach(cloud.jengu.dbo.runner.transport.CallLine::close);
+        callLines.clear();
         closing = true;
         running = false;
         // WAITED for, not merely asked to stop. An interrupt ends the sleep

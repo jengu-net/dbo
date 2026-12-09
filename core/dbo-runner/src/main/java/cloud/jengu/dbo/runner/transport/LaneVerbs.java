@@ -93,7 +93,15 @@ public enum LaneVerbs {
      * The place's records the tenant holds as the place's, which work the
      * place started itself names and the place let go of.
      */
-    RUNS_BROUGHT("runs-brought");
+    RUNS_BROUGHT("runs-brought"),
+    /**
+     * The place's request held open for calls (decision 014): it carries the
+     * answer to the last call it was given, and is answered with the next call
+     * for the place, or with none once a quiet interval passes. Not a
+     * participation verb: admitted by the place scope, on a request of its own
+     * beside the lane's.
+     */
+    CALLS("calls");
 
     /** Who is asking, as a feed consumer: this participant's own cursor. */
     public static final String PARTICIPANT = "participant";
@@ -142,6 +150,22 @@ public enum LaneVerbs {
     public static final String LINK = "link";
     public static final String SIGNATURE = "signature";
     public static final String RESULT = "result";
+    /** The kinds of call a place answers, on its held request. */
+    public static final String KINDS = "kinds";
+    /** A call handed to a place, or its answer handed back. */
+    public static final String CALL = "call";
+    /** The answer to the call a place was last handed. */
+    public static final String ANSWERED = "answered";
+    /** What names one call, so its answer finds its asker. */
+    public static final String KEY = "key";
+    /** What is asked: a step the tenant declares answered live. */
+    public static final String KIND = "kind";
+    /** The fields a call is asked with. */
+    public static final String SLOTS = "slots";
+    /** The fields an answer carries. */
+    public static final String FIELDS = "fields";
+    /** How long a place is held before it is answered with no call. */
+    public static final String QUIET_MILLIS = "quietMillis";
     /**
      * Why an identifying read is being asked for — an HL7 PurposeOfUse code.
      * Stated by the asker and recorded by the tenant; stating it is not

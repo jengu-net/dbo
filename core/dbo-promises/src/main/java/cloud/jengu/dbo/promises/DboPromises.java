@@ -3375,6 +3375,23 @@ public enum DboPromises implements Promise {
             + "did not take is on the tenant's trail as the site's, about the record it was "
             + "for."),
 
+    SYNC_A_PLACE_ANSWERS_ITS_ORIGINS_CALL_WITHIN_SECONDS(
+            "An origin asking one of its places a short question has the place's answer within "
+            + "five seconds, over a line the place itself holds open to its origin: the origin "
+            + "never connects to the place, and nothing of the question or the answer is kept on "
+            + "either side."),
+
+    SYNC_A_CALL_TO_A_PLACE_THAT_CANNOT_ANSWER_IS_TOLD_SO(
+            "A call to a place holding no line open, or answering no such question, is told at "
+            + "once that the place is not connected; one the place takes and does not answer "
+            + "within five seconds is told it did not answer; and one the place cannot answer is "
+            + "told why."),
+
+    SYNC_A_PLACE_HOLDS_ITS_LINE_FOR_CALLS_AGAIN_AFTER_IT_DROPS(
+            "A place whose line for calls drops opens it again, waiting a little longer each time "
+            + "and never more than a minute, and answers the next call as before; only a "
+            + "credential holding a place may hold such a line."),
+
     SYNC_WHAT_WAS_SAID_OF_A_PLACES_WORK_GOES_HOME_WITH_IT(
             "Who moved a place's work, when and why reaches its tenant with that work: each "
             + "act said of a run the place hands home — taken, refused, a stage reached, ended "
