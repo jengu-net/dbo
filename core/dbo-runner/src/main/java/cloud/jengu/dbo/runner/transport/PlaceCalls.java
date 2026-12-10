@@ -61,27 +61,39 @@ public final class PlaceCalls {
     }
 
     private final Clock clock;
+    private final java.util.function.Supplier<Calls.Vouching> vouching;
     private final Map<String, Line> lines = new ConcurrentHashMap<>();
 
-    public PlaceCalls() {
-        this(Clock.systemUTC());
+    /**
+     * @param vouching who signs the tenant's people in, for its places to check a call's asker against
+     */
+    public PlaceCalls(java.util.function.Supplier<Calls.Vouching> vouching) {
+        this(Clock.systemUTC(), vouching);
     }
 
-    PlaceCalls(Clock clock) {
+    PlaceCalls(Clock clock, java.util.function.Supplier<Calls.Vouching> vouching) {
         this.clock = clock;
+        this.vouching = vouching;
+    }
+
+    /** Who signs the tenant's people in, as its places check a call's asker. */
+    public Calls.Vouching vouching() {
+        return vouching.get();
     }
 
     /** Asks a place, waiting as long as a call may. */
-    public Outcome ask(String place, String kind, Map<String, Object> slots) {
-        return ask(place, kind, slots, WAIT);
+    public Outcome ask(String place, String kind, Map<String, Object> slots, String askedBy) {
+        return ask(place, kind, slots, askedBy, WAIT);
     }
 
     /**
-     * Asks a place a call of a kind and waits for its answer.
+     * Asks a place a call of a kind for a person and waits for its answer.
      *
-     * @param place the place asked, by the participant it reads as
+     * @param place   the place asked, by the participant it reads as
+     * @param askedBy the token the tenant signed the person asking in with: the place checks it itself, and answers
+     *                nobody it cannot check
      */
-    public Outcome ask(String place, String kind, Map<String, Object> slots, Duration wait) {
+    public Outcome ask(String place, String kind, Map<String, Object> slots, String askedBy, Duration wait) {
         Line line = lines.get(place);
         if (line == null || !connected(line)) {
             return new Outcome.NotConnected(place + " holds no request open for calls");
@@ -89,7 +101,7 @@ public final class PlaceCalls {
         if (!line.kinds.contains(kind)) {
             return new Outcome.NotConnected(place + " answers no call of kind '" + kind + "'");
         }
-        Call call = new Call(UUID.randomUUID().toString(), kind, slots);
+        Call call = new Call(UUID.randomUUID().toString(), kind, slots, askedBy);
         CompletableFuture<Outcome> answer = new CompletableFuture<>();
         line.waiting.put(call.key(), answer);
         line.calls.add(call);

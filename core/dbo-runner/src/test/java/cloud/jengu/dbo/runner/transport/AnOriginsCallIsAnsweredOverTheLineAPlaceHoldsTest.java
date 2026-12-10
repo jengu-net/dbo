@@ -34,7 +34,18 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
 
     private static final String FIND = "clinic.patient.find";
 
-    private final PlaceCalls calls = new PlaceCalls();
+    /** Who the origin signs in, as its places are told. */
+    private static final Calls.Vouching VOUCHING = new Calls.Vouching("https://clinic.example/t/clinic/oidc",
+            "{\"keys\":[]}");
+
+    /** A token the place's check takes for Dr. Mari Tamm; any other it takes for nobody. */
+    private static final String MARI = "token-of-mari";
+
+    private static final Calls.Askers ASKERS = token -> MARI.equals(token)
+            ? Optional.of(new Calls.Asker("mari", "Practitioner/mari", List.of(), List.of("doctor")))
+            : Optional.empty();
+
+    private final PlaceCalls calls = new PlaceCalls(() -> VOUCHING);
     private final List<AutoCloseable> opened = new CopyOnWriteArrayList<>();
 
     @AfterEach
@@ -52,7 +63,7 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
         line("site-a", answering(FIND, slots -> Map.of("found", "Mari " + slots.get("code"))));
 
         long began = System.nanoTime();
-        PlaceCalls.Outcome outcome = calls.ask("site-a", FIND, Map.of("code", "4711"));
+        PlaceCalls.Outcome outcome = calls.ask("site-a", FIND, Map.of("code", "4711"), MARI);
         Duration took = Duration.ofNanos(System.nanoTime() - began);
 
         assertEquals(new PlaceCalls.Outcome.Answered(Map.of("found", "Mari 4711")), outcome);
@@ -60,7 +71,7 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
         assertEquals(Duration.ofSeconds(5), PlaceCalls.WAIT);
         assertEquals(0, calls.unanswered("site-a"), "something of the call stayed at the origin");
         assertEquals(new PlaceCalls.Outcome.Answered(Map.of("found", "Mari 9")),
-                calls.ask("site-a", FIND, Map.of("code", "9")), "the line was not held again");
+                calls.ask("site-a", FIND, Map.of("code", "9"), MARI), "the line was not held again");
     }
 
     @Test
@@ -69,7 +80,7 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
     @Proving(DboPromises.SYNC_A_CALL_TO_A_PLACE_THAT_CANNOT_ANSWER_IS_TOLD_SO)
     void aPlaceNotHoldingItsLineIsSaidAtOnceNotToBeConnected() throws Exception {
         long began = System.nanoTime();
-        PlaceCalls.Outcome nobody = calls.ask("site-a", FIND, Map.of());
+        PlaceCalls.Outcome nobody = calls.ask("site-a", FIND, Map.of(), MARI);
         Duration took = Duration.ofNanos(System.nanoTime() - began);
 
         assertInstanceOf(PlaceCalls.Outcome.NotConnected.class, nobody);
@@ -77,7 +88,7 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
 
         line("site-a", answering(FIND, slots -> Map.of()));
         assertInstanceOf(PlaceCalls.Outcome.NotConnected.class,
-                calls.ask("site-a", "clinic.device.state", Map.of()), "a kind the place does not answer");
+                calls.ask("site-a", "clinic.device.state", Map.of(), MARI), "a kind the place does not answer");
     }
 
     @Test
@@ -94,9 +105,9 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
         }));
 
         assertEquals(new PlaceCalls.Outcome.Failed("the lab system is down"),
-                calls.ask("site-a", FIND, Map.of("code", "1")));
+                calls.ask("site-a", FIND, Map.of("code", "1"), MARI));
         assertInstanceOf(PlaceCalls.Outcome.NoAnswer.class,
-                calls.ask("site-a", FIND, Map.of("code", "slow"), Duration.ofMillis(300)));
+                calls.ask("site-a", FIND, Map.of("code", "slow"), MARI, Duration.ofMillis(300)));
         assertEquals(0, calls.unanswered("site-a"), "a call given up on was kept");
     }
 
@@ -107,21 +118,29 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
     void aDroppedLineIsOpenedAgain() throws Exception {
         Calls toTheOrigin = origin("site-a");
         AtomicInteger drops = new AtomicInteger(8);
-        Calls dropping = (kinds, answered) -> {
-            if (drops.getAndDecrement() > 0) {
-                throw new StoreUnreachableException("the link dropped");
+        Calls dropping = new Calls() {
+            @Override
+            public Optional<Call> hold(java.util.Set<String> kinds, CallAnswer answered) {
+                if (drops.getAndDecrement() > 0) {
+                    throw new StoreUnreachableException("the link dropped");
+                }
+                return toTheOrigin.hold(kinds, answered);
             }
-            return toTheOrigin.hold(kinds, answered);
+
+            @Override
+            public Vouching vouching() {
+                return toTheOrigin.vouching();
+            }
         };
         List<Duration> waited = new CopyOnWriteArrayList<>();
-        opened.add(new CallLine("site-a", dropping, List.of(answering(FIND, slots -> Map.of("found", "again"))),
+        opened.add(new CallLine("site-a", dropping, ASKERS, List.of(answering(FIND, slots -> Map.of("found", "again"))),
                 wait -> waited.add(wait)));
         awaitConnected("site-a");
 
         assertEquals(List.of(1L, 2L, 4L, 8L, 16L, 32L, 60L, 60L),
                 waited.stream().map(Duration::toSeconds).toList());
         assertEquals(new PlaceCalls.Outcome.Answered(Map.of("found", "again")),
-                calls.ask("site-a", FIND, Map.of()));
+                calls.ask("site-a", FIND, Map.of(), MARI));
     }
 
     @Test
@@ -133,6 +152,36 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
 
         assertTrue(refused.getMessage().contains("holds no place"), refused.getMessage());
         assertTrue(!calls.connected("worker"), "a worker's request was held as a place's");
+    }
+
+    @Test
+    @DisplayName("a place answers a call only for a person it checked itself, and the answer knows who asked")
+    @Proving(DboPromises.SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN)
+    void aPlaceAnswersOnlyAnAskerItChecked() throws Exception {
+        AtomicInteger answered = new AtomicInteger();
+        line("site-a", answering(FIND, (asker, slots) -> {
+            answered.incrementAndGet();
+            return Map.of("for", asker.person(), "as", asker.roles());
+        }));
+
+        assertEquals(new PlaceCalls.Outcome.Answered(Map.of("for", "Practitioner/mari", "as", List.of("doctor"))),
+                calls.ask("site-a", FIND, Map.of(), MARI));
+        assertEquals(new PlaceCalls.Outcome.Failed("this place could not check who asked"),
+                calls.ask("site-a", FIND, Map.of(), "token-of-somebody-else"));
+        assertEquals(new PlaceCalls.Outcome.Failed("this place could not check who asked"),
+                calls.ask("site-a", FIND, Map.of(), null));
+        assertEquals(1, answered.get(), "a call was answered for somebody the place could not check");
+    }
+
+    @Test
+    @DisplayName("a place learns who signs its origin's people in over its own link, and nobody else does")
+    @Proving(DboPromises.SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN)
+    void theOriginsKeysReachOnlyItsPlaces() throws Exception {
+        assertEquals(VOUCHING, origin("site-a").vouching());
+
+        IllegalStateException refused = assertThrows(IllegalStateException.class,
+                () -> origin("worker").vouching());
+        assertTrue(refused.getMessage().contains("holds no place"), refused.getMessage());
     }
 
     // --- the origin's door, and a place reaching it ---------------------------------------------------------
@@ -161,7 +210,7 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
     }
 
     private void line(String place, Calls.Answerer answerer) throws Exception {
-        opened.add(CallLine.open(place, origin(place), List.of(answerer)));
+        opened.add(CallLine.open(place, origin(place), ASKERS, List.of(answerer)));
         awaitConnected(place);
     }
 
@@ -175,6 +224,11 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
 
     private static Calls.Answerer answering(String kind,
             java.util.function.Function<Map<String, Object>, Map<String, Object>> answer) {
+        return answering(kind, (asker, slots) -> answer.apply(slots));
+    }
+
+    private static Calls.Answerer answering(String kind,
+            java.util.function.BiFunction<Calls.Asker, Map<String, Object>, Map<String, Object>> answer) {
         return new Calls.Answerer() {
             @Override
             public String kind() {
@@ -182,8 +236,8 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
             }
 
             @Override
-            public Map<String, Object> answer(Map<String, Object> slots) {
-                return answer.apply(slots);
+            public Map<String, Object> answer(Calls.Asker asker, Map<String, Object> slots) {
+                return answer.apply(asker, slots);
             }
         };
     }

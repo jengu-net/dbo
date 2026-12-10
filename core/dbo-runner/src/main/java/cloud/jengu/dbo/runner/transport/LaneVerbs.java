@@ -101,7 +101,12 @@ public enum LaneVerbs {
      * participation verb: admitted by the place scope, on a request of its own
      * beside the lane's.
      */
-    CALLS("calls");
+    CALLS("calls"),
+    /**
+     * Who signs the tenant's people in — its issuer and the keys it signs with now — for a place to check a call's
+     * asker itself. For calls only: a place's own pages sign nobody in on it.
+     */
+    CALLERS("callers");
 
     /** Who is asking, as a feed consumer: this participant's own cursor. */
     public static final String PARTICIPANT = "participant";
@@ -164,6 +169,12 @@ public enum LaneVerbs {
     public static final String SLOTS = "slots";
     /** The fields an answer carries. */
     public static final String FIELDS = "fields";
+    /** The token a call's asker was signed in with at the origin. */
+    public static final String ASKED_BY = "askedBy";
+    /** Who signs the tenant's people in. */
+    public static final String ISSUER = "issuer";
+    /** The keys the tenant signs with now, as a JSON Web Key Set. */
+    public static final String JWKS = "jwks";
     /** How long a place is held before it is answered with no call. */
     public static final String QUIET_MILLIS = "quietMillis";
     /**

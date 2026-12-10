@@ -606,7 +606,17 @@ public final class TenantRuntimeManager implements AutoCloseable {
         }
         cloud.jengu.dbo.runner.transport.Calls calls = callsFrom.get(place);
         if (calls != null && !answerers.isEmpty()) {
+            // Each asker checked against the origin's keys, for calls only: never
+            // registered with this place's own authority, which signs nobody in
+            // on the origin's word.
+            cloud.jengu.dbo.auth.OriginCallers callers = new cloud.jengu.dbo.auth.OriginCallers(() -> {
+                cloud.jengu.dbo.runner.transport.Calls.Vouching vouching = calls.vouching();
+                return new cloud.jengu.dbo.auth.OriginCallers.Keys(vouching.issuer(), vouching.jwks());
+            });
             callLines.put(place, cloud.jengu.dbo.runner.transport.CallLine.open(place, calls,
+                    token -> callers.verified(token).map(caller ->
+                            new cloud.jengu.dbo.runner.transport.Calls.Asker(caller.subject(),
+                                    caller.person(), caller.scopes(), caller.roles())),
                     java.util.List.copyOf(answerers)));
         }
     }
@@ -5728,8 +5738,14 @@ public final class TenantRuntimeManager implements AutoCloseable {
             // The calls this tenant makes to its places, held here in memory
             // and answered over the requests its places hold open
             // (decision 014): nothing of a call outlives its answer.
+            // Its places check each call's asker themselves, against the keys
+            // this tenant's authority signs its people in with.
+            final cloud.jengu.dbo.auth.TenantAuthority vouching = authority;
             cloud.jengu.dbo.runner.transport.PlaceCalls toItsPlaces = placeCalls.computeIfAbsent(
-                    spec.code(), code -> new cloud.jengu.dbo.runner.transport.PlaceCalls());
+                    spec.code(), code -> new cloud.jengu.dbo.runner.transport.PlaceCalls(
+                            () -> vouching == null ? null
+                                    : new cloud.jengu.dbo.runner.transport.Calls.Vouching(
+                                            vouching.issuer(), vouching.jwksJson())));
             cloud.jengu.dbo.runner.transport.LaneVerbService verbs =
                     new cloud.jengu.dbo.runner.transport.LaneVerbService(workGrants,
                             workGrants, laneFactory, () -> placeServedBy(placeOf), toItsPlaces);

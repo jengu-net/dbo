@@ -133,8 +133,8 @@ public final class LaneVerbService {
                 || verb == LaneVerbs.RUNS_HANDED || verb == LaneVerbs.RUNS_BROUGHT) {
             return placed(grant, participant, verb, body);
         }
-        if (verb == LaneVerbs.CALLS) {
-            return held(grant, participant, body);
+        if (verb == LaneVerbs.CALLS || verb == LaneVerbs.CALLERS) {
+            return held(grant, participant, verb, body);
         }
         cloud.jengu.dbo.core.api.Caller.set(grant.clientId());
         OVER_A_WIRE.set(Boolean.TRUE);
@@ -164,13 +164,21 @@ public final class LaneVerbService {
      * as only a place reads what the tenant replicates, and it holds it as the participant the identity check above
      * has tied to the credential.
      */
-    private Answer held(Access.Grant grant, String participant, Object body) {
+    private Answer held(Access.Grant grant, String participant, LaneVerbs verb, Object body) {
         if (!grant.holdsAPlace()) {
             return new Answer.Denied(403, null, "'" + grant.clientId() + "' holds no place "
                     + "here, and only a place is called");
         }
         if (calls == null) {
             return new Answer.Refused("this tenant makes no calls to its places");
+        }
+        if (verb == LaneVerbs.CALLERS) {
+            Calls.Vouching vouching = calls.vouching();
+            if (vouching == null) {
+                return new Answer.Refused("this tenant signs nobody in to ask its places");
+            }
+            return new Answer.Ok(Map.of(LaneVerbs.ISSUER, vouching.issuer(), LaneVerbs.JWKS,
+                    vouching.jwks()));
         }
         Object named = field(body, LaneVerbs.KINDS);
         Set<String> kinds = named == null ? Set.of()
@@ -199,6 +207,9 @@ public final class LaneVerbService {
                         handed.put(LaneVerbs.KEY, call.key());
                         handed.put(LaneVerbs.KIND, call.kind());
                         handed.put(LaneVerbs.SLOTS, RecordWire.encode(call.slots()));
+                        if (call.askedBy() != null) {
+                            handed.put(LaneVerbs.ASKED_BY, call.askedBy());
+                        }
                         return new Answer.Ok(Map.of(LaneVerbs.CALL, handed));
                     })
                     .orElseGet(() -> new Answer.Ok(Map.of()));
@@ -636,7 +647,7 @@ public final class LaneVerbService {
             // Served beside the lane, never through it: a place is not a
             // participant act, and serve() takes them before a lane is built.
             case FEED_READ, FEED_ACK, DECLARATION, TRAIL_POSITION, TRAIL_PUSH, RUNS_PUSH,
-                    RUNS_HELD, RUNS_DECLINED, RUNS_HANDED, RUNS_BROUGHT, CALLS ->
+                    RUNS_HELD, RUNS_DECLINED, RUNS_HANDED, RUNS_BROUGHT, CALLS, CALLERS ->
                     throw new IllegalStateException("'" + verb.path()
                             + "' is a place's verb and is not dispatched to a lane");
         };

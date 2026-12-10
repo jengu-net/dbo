@@ -3387,6 +3387,13 @@ public enum DboPromises implements Promise {
             + "within five seconds is told it did not answer; and one the place cannot answer is "
             + "told why."),
 
+    SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN(
+            "A place answers a call only for a person its origin signed in, whom the place checks "
+            + "itself against the keys its origin signs with, and tells whatever answers who asked; "
+            + "anybody else's token, one that has lapsed, or one a system holds rather than a person "
+            + "is answered with nothing. The check is for calls alone: it signs nobody in on the "
+            + "place's own pages."),
+
     SYNC_A_PLACE_HOLDS_ITS_LINE_FOR_CALLS_AGAIN_AFTER_IT_DROPS(
             "A place whose line for calls drops opens it again, waiting a little longer each time "
             + "and never more than a minute, and answers the next call as before; only a "

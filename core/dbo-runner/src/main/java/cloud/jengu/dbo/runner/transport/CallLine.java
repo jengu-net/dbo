@@ -13,7 +13,8 @@ import java.util.stream.Collectors;
  * little longer each time and no longer than a minute.
  *
  * <p>The place opens it, as it opens its lane: the origin never connects to a place. One thread of its own, so a
- * call never waits behind the lane's sweep, and a call the place cannot answer is answered with why.
+ * call never waits behind the lane's sweep, and a call the place cannot answer is answered with why. Each call's
+ * asker is checked here against the origin's keys before anything answers it.
  */
 public final class CallLine implements AutoCloseable {
 
@@ -25,6 +26,7 @@ public final class CallLine implements AutoCloseable {
     private final String place;
     private final Calls calls;
     private final Map<String, Calls.Answerer> answerers;
+    private final Calls.Askers askers;
     private final Function<Duration, Boolean> pause;
     private final Thread thread;
     private volatile boolean open = true;
@@ -34,15 +36,19 @@ public final class CallLine implements AutoCloseable {
      *
      * @param place     the place, as its log says it
      * @param calls     the line to its origin
+     * @param askers    who checks each call's asker against the origin's keys
      * @param answerers what answers each kind this place takes
      */
-    public static CallLine open(String place, Calls calls, Iterable<Calls.Answerer> answerers) {
-        return new CallLine(place, calls, answerers, CallLine::sleep);
+    public static CallLine open(String place, Calls calls, Calls.Askers askers,
+            Iterable<Calls.Answerer> answerers) {
+        return new CallLine(place, calls, askers, answerers, CallLine::sleep);
     }
 
-    CallLine(String place, Calls calls, Iterable<Calls.Answerer> answerers, Function<Duration, Boolean> pause) {
+    CallLine(String place, Calls calls, Calls.Askers askers, Iterable<Calls.Answerer> answerers,
+            Function<Duration, Boolean> pause) {
         this.place = place;
         this.calls = calls;
+        this.askers = askers;
         Map<String, Calls.Answerer> byKind = new java.util.LinkedHashMap<>();
         answerers.forEach(answerer -> byKind.put(answerer.kind(), answerer));
         this.answerers = Map.copyOf(byKind);
@@ -94,8 +100,19 @@ public final class CallLine implements AutoCloseable {
         if (answerer == null) {
             return CallAnswer.failed(call.key(), "this place answers no call of kind '" + call.kind() + "'");
         }
+        // The asker is checked here, against the origin's keys, before anything answers: the place takes nobody's
+        // word for who asked, its origin's included.
+        java.util.Optional<Calls.Asker> asker;
         try {
-            return CallAnswer.of(call.key(), answerer.answer(call.slots()));
+            asker = call.askedBy() == null ? java.util.Optional.empty() : askers.verified(call.askedBy());
+        } catch (RuntimeException unchecked) {
+            asker = java.util.Optional.empty();
+        }
+        if (asker.isEmpty()) {
+            return CallAnswer.failed(call.key(), "this place could not check who asked");
+        }
+        try {
+            return CallAnswer.of(call.key(), answerer.answer(asker.get(), call.slots()));
         } catch (RuntimeException cannot) {
             return CallAnswer.failed(call.key(), String.valueOf(cannot.getMessage()));
         }
