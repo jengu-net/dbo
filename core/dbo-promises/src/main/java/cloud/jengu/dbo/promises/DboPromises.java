@@ -1289,6 +1289,21 @@ public enum DboPromises implements Promise {
             + "match — which would be a deployment approving its own widening. Never having "
             + "read a register is a different answer from having read a different one."),
 
+    PROC_A_CALL_IS_ANSWERED_ONLY_WITHIN_WHAT_ITS_STEP_DECLARES(
+            "A call reaches whatever answers it at a place only when it asks a step the tenant "
+            + "declares answered live, the person asking may take that step, the tenant's register "
+            + "agrees to what the step serves, and it is asked only with what the step takes; its "
+            + "answer carries back only the fields the step declares. Each is read at the call, so "
+            + "a step withdrawn or a purpose no longer agreed holds from the next call on."),
+
+    PROC_A_STEP_ANSWERED_LIVE_ONLY_READS(
+            "A tenant may declare a step answered live: a person's call to a place, answered in "
+            + "the same exchange and kept nowhere. It names the fields its answer carries and is "
+            + "asked through its slots, and a purpose its slot serves is a row of the tenant's "
+            + "register as for any of its own steps. It writes nothing, starts nothing, and is "
+            + "never retried, automated, lasting or handed on: a declaration saying otherwise is "
+            + "refused where it was written."),
+
     PROC_A_TENANTS_OWN_STEP_OPENS_ITS_DATA_ONLY_FOR_A_PURPOSE_IT_AGREED_TO(
             "A step a tenant's own declaration holds may name the purpose a slot it opens serves, "
             + "and the tenant's register then carries a row of its own for that slot under that "
@@ -3366,6 +3381,42 @@ public enum DboPromises implements Promise {
             + "version, and the site's write stays on the site. Each write-back the tenant "
             + "did not take is on the tenant's trail as the site's, about the record it was "
             + "for."),
+
+    SYNC_A_PLACE_ANSWERS_ITS_ORIGINS_CALL_WITHIN_SECONDS(
+            "An origin asking one of its places a short question has the place's answer within "
+            + "five seconds, over a line the place itself holds open to its origin: the origin "
+            + "never connects to the place, and nothing of the question or the answer is kept on "
+            + "either side."),
+
+    SYNC_A_CALL_TO_A_PLACE_THAT_CANNOT_ANSWER_IS_TOLD_SO(
+            "A call to a place holding no line open, or answering no such question, is told at "
+            + "once that the place is not connected; one the place takes and does not answer "
+            + "within five seconds is told it did not answer; and one the place cannot answer is "
+            + "told why."),
+
+    SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN(
+            "A place answers a call only for a person its origin signed in, whom the place checks "
+            + "itself against the keys its origin signs with, and tells whatever answers who asked; "
+            + "anybody else's token, one that has lapsed, or one a system holds rather than a person "
+            + "is answered with nothing. The check is for calls alone: it signs nobody in on the "
+            + "place's own pages."),
+
+    SYNC_A_PERSON_ASKS_A_PLACE_ONLY_SO_OFTEN(
+            "A person may ask a place one kind of question at most thirty times in any minute; past "
+            + "it they are refused, and the refusal is on the place's trail like any other. Every "
+            + "question they ask counts, refused or not, and the count is per person and kind, so "
+            + "one person's asking never holds back another's."),
+
+    SYNC_EVERY_CALL_TO_A_PLACE_IS_ON_ITS_TRAIL(
+            "Every call to a place, answered or refused, is on the place's trail as the person who "
+            + "asked: which question, in which roles, how it ended and why, how many it matched and "
+            + "whom it was about by the answering system's own reference alone — never what was "
+            + "asked or answered. A call the place cannot put on its trail is not answered."),
+
+    SYNC_A_PLACE_HOLDS_ITS_LINE_FOR_CALLS_AGAIN_AFTER_IT_DROPS(
+            "A place whose line for calls drops opens it again, waiting a little longer each time "
+            + "and never more than a minute, and answers the next call as before; only a "
+            + "credential holding a place may hold such a line."),
 
     SYNC_WHAT_WAS_SAID_OF_A_PLACES_WORK_GOES_HOME_WITH_IT(
             "Who moved a place's work, when and why reaches its tenant with that work: each "

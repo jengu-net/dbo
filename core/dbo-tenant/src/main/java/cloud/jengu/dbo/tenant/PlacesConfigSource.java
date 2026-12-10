@@ -73,6 +73,7 @@ final class PlacesConfigSource implements ConfigSource {
     void letGo(Origin origin) {
         if (origins.remove(origin.tenant(), origin) && manager != null) {
             manager.readsItsOriginThrough(origin.tenant(), null);
+            manager.callsThrough(origin.tenant(), null);
         }
     }
 
@@ -84,6 +85,7 @@ final class PlacesConfigSource implements ConfigSource {
                     new TenantRuntimeManager.OriginFeeds(origin.records(), origin.definitions(),
                             origin.definitionsWithoutTheFace(), origin.trail(), origin.work(),
                             origin.authorisation()));
+            serving.callsThrough(origin.tenant(), origin.calls());
         }
     }
 

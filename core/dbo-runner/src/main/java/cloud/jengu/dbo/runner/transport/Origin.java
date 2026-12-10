@@ -57,4 +57,12 @@ public interface Origin {
     default ChangeFeed authorisation() {
         return null;
     }
+
+    /**
+     * The place's line for calls from the tenant (decision 014), or null for a link that carries none: a request of
+     * its own beside the lane's, held open by the place.
+     */
+    default Calls calls() {
+        return null;
+    }
 }

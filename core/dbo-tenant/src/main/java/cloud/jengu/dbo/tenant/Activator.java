@@ -47,6 +47,9 @@ public final class Activator implements BundleActivator {
     /** The origins a link reaches with synchronisation on, while this node is a site. */
     private ServiceTracker<cloud.jengu.dbo.runner.transport.Origin,
             cloud.jengu.dbo.runner.transport.Origin> origins;
+    /** What answers its origin's calls at a place, as a host registers each kind it answers. */
+    private ServiceTracker<cloud.jengu.dbo.runner.transport.Calls.Answerer,
+            cloud.jengu.dbo.runner.transport.Calls.Answerer> answerers;
 
     /** The two the manager cannot be built without, as each arrives. */
     private volatile TenantDatabaseProvisioner provisioner;
@@ -799,6 +802,12 @@ public final class Activator implements BundleActivator {
                                 ctx.registerService(
                                         cloud.jengu.dbo.runner.transport.LaneVerbService.class,
                                         verbs, props)));
+                        // The calls it makes to its places, for a host whose
+                        // people ask one of them a short question.
+                        manager.calls(runtime.spec().code()).ifPresent(calls -> regs.add(
+                                ctx.registerService(
+                                        cloud.jengu.dbo.runner.transport.PlaceCalls.class,
+                                        calls, props)));
                         if (runtime.authority() != null) {
                             // Who is asking, as this tenant answers it. Only
                             // this tenant's own keys verify its own tokens, so
@@ -923,6 +932,31 @@ public final class Activator implements BundleActivator {
                         }
                     });
             origins.open();
+            answerers = new ServiceTracker<>(ctx, cloud.jengu.dbo.runner.transport.Calls.Answerer.class,
+                    new ServiceTrackerCustomizer<>() {
+                        @Override
+                        public cloud.jengu.dbo.runner.transport.Calls.Answerer addingService(
+                                ServiceReference<cloud.jengu.dbo.runner.transport.Calls.Answerer> ref) {
+                            cloud.jengu.dbo.runner.transport.Calls.Answerer answerer = ctx.getService(ref);
+                            manager.answers(answerer);
+                            return answerer;
+                        }
+
+                        @Override
+                        public void modifiedService(
+                                ServiceReference<cloud.jengu.dbo.runner.transport.Calls.Answerer> ref,
+                                cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+                        }
+
+                        @Override
+                        public void removedService(
+                                ServiceReference<cloud.jengu.dbo.runner.transport.Calls.Answerer> ref,
+                                cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+                            manager.answersNoMore(answerer);
+                            ctx.ungetService(ref);
+                        }
+                    });
+            answerers.open();
         } else if (declarations != null) {
             manager.declaredFrom(declarations);
         }
@@ -1012,6 +1046,9 @@ public final class Activator implements BundleActivator {
         }
         if (sources != null) {
             sources.close();
+        }
+        if (answerers != null) {
+            answerers.close();
         }
         if (origins != null) {
             origins.close();

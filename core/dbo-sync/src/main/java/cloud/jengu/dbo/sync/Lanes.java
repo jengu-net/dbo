@@ -31,7 +31,10 @@ import java.util.Set;
  * caller a batch and takes one back; a connector outside dbo carries the bytes,
  * authenticates, reconnects and frames. The store never opens a connection
  * outwards, and the first channel-aware method here would be the one that ends
- * with a transport inside the engine.
+ * with a transport inside the engine. The one request it holds open is a
+ * place's line for its origin's calls (decision 014), which the place opens
+ * through its {@code Origin} as it reads its feeds, and which carries calls,
+ * never work.
  *
  * <p><b>Two sites, one tenant.</b> Same code, same declarations, so a lane
  * is same-version replication: no converter chain, and the stored bytes travel

@@ -58,6 +58,7 @@ public final class LaneVerbService {
     private final SignedGrants signed;
     private final Lanes lanes;
     private final Places places;
+    private final PlaceCalls calls;
 
     /**
      * @param grants how a token is read, or null where no token is taken
@@ -71,10 +72,19 @@ public final class LaneVerbService {
      * @param places what a place reads, or null where the tenant serves none
      */
     public LaneVerbService(Grants grants, SignedGrants signed, Lanes lanes, Places places) {
+        this(grants, signed, lanes, places, null);
+    }
+
+    /**
+     * @param calls the tenant's calls to its places, held at the origin, or null where it takes none
+     */
+    public LaneVerbService(Grants grants, SignedGrants signed, Lanes lanes, Places places,
+            PlaceCalls calls) {
         this.grants = grants;
         this.signed = signed;
         this.lanes = lanes;
         this.places = places;
+        this.calls = calls;
     }
 
     /** One verb, from whoever carries the authorization named, on the body given. */
@@ -123,6 +133,9 @@ public final class LaneVerbService {
                 || verb == LaneVerbs.RUNS_HANDED || verb == LaneVerbs.RUNS_BROUGHT) {
             return placed(grant, participant, verb, body);
         }
+        if (verb == LaneVerbs.CALLS || verb == LaneVerbs.CALLERS) {
+            return held(grant, participant, verb, body);
+        }
         cloud.jengu.dbo.core.api.Caller.set(grant.clientId());
         OVER_A_WIRE.set(Boolean.TRUE);
         try {
@@ -142,6 +155,67 @@ public final class LaneVerbService {
         } finally {
             OVER_A_WIRE.remove();
             cloud.jengu.dbo.core.api.Caller.clear();
+        }
+    }
+
+    /**
+     * A place's request held open for calls (decision 014): the answer it carries goes to its asker, and the request
+     * is answered with the place's next call, or with none once quiet. Only a credential holding a place holds one,
+     * as only a place reads what the tenant replicates, and it holds it as the participant the identity check above
+     * has tied to the credential.
+     */
+    private Answer held(Access.Grant grant, String participant, LaneVerbs verb, Object body) {
+        if (!grant.holdsAPlace()) {
+            return new Answer.Denied(403, null, "'" + grant.clientId() + "' holds no place "
+                    + "here, and only a place is called");
+        }
+        if (calls == null) {
+            return new Answer.Refused("this tenant makes no calls to its places");
+        }
+        if (verb == LaneVerbs.CALLERS) {
+            Calls.Vouching vouching = calls.vouching();
+            if (vouching == null) {
+                return new Answer.Refused("this tenant signs nobody in to ask its places");
+            }
+            return new Answer.Ok(Map.of(LaneVerbs.ISSUER, vouching.issuer(), LaneVerbs.JWKS,
+                    vouching.jwks()));
+        }
+        Object named = field(body, LaneVerbs.KINDS);
+        Set<String> kinds = named == null ? Set.of()
+                : Set.copyOf(RecordWire.decodeList(named, String.class));
+        CallAnswer answered = null;
+        if (field(body, LaneVerbs.ANSWERED) instanceof Map<?, ?> answer) {
+            Object key = answer.get(LaneVerbs.KEY);
+            if (key == null) {
+                return new Answer.Denied(400, null, "an answer names the call it answers");
+            }
+            Object failure = answer.get(LaneVerbs.FAILURE);
+            answered = failure == null
+                    ? CallAnswer.of(String.valueOf(key),
+                            CallAnswer.fieldsOf(answer.get(LaneVerbs.FIELDS)))
+                    : CallAnswer.failed(String.valueOf(key), String.valueOf(failure));
+        }
+        long asked = number(body, LaneVerbs.QUIET_MILLIS);
+        java.time.Duration quiet = asked <= 0 ? PlaceCalls.QUIET : java.time.Duration.ofMillis(asked);
+        if (quiet.compareTo(PlaceCalls.LONGEST_QUIET) > 0) {
+            quiet = PlaceCalls.LONGEST_QUIET;
+        }
+        try {
+            return calls.held(participant, kinds, answered, quiet)
+                    .<Answer>map(call -> {
+                        Map<String, Object> handed = new java.util.LinkedHashMap<>();
+                        handed.put(LaneVerbs.KEY, call.key());
+                        handed.put(LaneVerbs.KIND, call.kind());
+                        handed.put(LaneVerbs.SLOTS, RecordWire.encode(call.slots()));
+                        if (call.askedBy() != null) {
+                            handed.put(LaneVerbs.ASKED_BY, call.askedBy());
+                        }
+                        return new Answer.Ok(Map.of(LaneVerbs.CALL, handed));
+                    })
+                    .orElseGet(() -> new Answer.Ok(Map.of()));
+        } catch (InterruptedException stopping) {
+            Thread.currentThread().interrupt();
+            return new Answer.Refused("the tenant is stopping");
         }
     }
 
@@ -573,7 +647,7 @@ public final class LaneVerbService {
             // Served beside the lane, never through it: a place is not a
             // participant act, and serve() takes them before a lane is built.
             case FEED_READ, FEED_ACK, DECLARATION, TRAIL_POSITION, TRAIL_PUSH, RUNS_PUSH,
-                    RUNS_HELD, RUNS_DECLINED, RUNS_HANDED, RUNS_BROUGHT ->
+                    RUNS_HELD, RUNS_DECLINED, RUNS_HANDED, RUNS_BROUGHT, CALLS, CALLERS ->
                     throw new IllegalStateException("'" + verb.path()
                             + "' is a place's verb and is not dispatched to a lane");
         };

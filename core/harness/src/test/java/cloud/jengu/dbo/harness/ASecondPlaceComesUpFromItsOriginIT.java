@@ -13,7 +13,9 @@ import cloud.jengu.dbo.core.api.feed.FeedSelection;
 import cloud.jengu.dbo.promises.DboPromises;
 import cloud.jengu.dbo.promises.Proving;
 import cloud.jengu.dbo.runner.http.HttpLane;
+import cloud.jengu.dbo.runner.transport.Calls;
 import cloud.jengu.dbo.runner.transport.Place;
+import cloud.jengu.dbo.runner.transport.PlaceCalls;
 import cloud.jengu.dbo.core.api.Criteria;
 import cloud.jengu.dbo.core.api.EnvelopeValue;
 import cloud.jengu.dbo.tenant.FleetRegister;
@@ -2554,5 +2556,255 @@ class ASecondPlaceComesUpFromItsOriginIT {
 
     private static String base(TenantRuntimeManager node, String code) {
         return "http://127.0.0.1:" + node.port() + "/t/" + code;
+    }
+
+    // ===================================== calls from the cloud to the site (decision 014)
+
+    /** The step a doctor in the cloud asks the site live: a subject found in what the site reaches. */
+    private static final String FIND = "jaam.subject.find";
+    /** Where the panel a doctor signs in to is sent back to. */
+    private static final String PANEL = "http://127.0.0.1:1/panel";
+
+    /** The doctor's token from the cloud, once they are set up and signed in. */
+    private static String doctor;
+    /** Who the doctor is at the cloud. */
+    private static String doctorPractitioner;
+    /** What the site's answerer was asked, by whom. */
+    private static final List<String> answered = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    /**
+     * The clinic, on both nodes, gaining a step answered live and the purpose it serves, a doctor signed in at the
+     * cloud, the purpose agreed, and the site holding its line for calls with something to answer them. Last in the
+     * class, as the declarations change where they stand.
+     */
+    private static void callsReady() throws Exception {
+        if (doctor != null) {
+            return;
+        }
+        for (Path dir : List.of(cloudDir, siteDir)) {
+            Path declared = dir.resolve(CLINIC + ".json");
+            Files.writeString(declared, withCalls(Files.readString(declared)));
+        }
+        declares(cloud, FIND);
+        declares(site, FIND);
+
+        doctorPractitioner = created(cloud, "Practitioner",
+                "{\"resourceType\":\"Practitioner\",\"name\":[{\"family\":\"Tamm\",\"given\":[\"Mari\"]}]}");
+        String person = created(cloud, "Person", """
+                {"resourceType":"Person","link":[{"target":{"reference":"Practitioner/%s"}}]}"""
+                .formatted(doctorPractitioner));
+        created(cloud, "PractitionerRole", """
+                {"resourceType":"PractitionerRole","practitioner":{"reference":"Practitioner/%s"},
+                 "code":[{"coding":[{"system":"urn:dbo-test:role","code":"doctor"}]}]}"""
+                .formatted(doctorPractitioner));
+        TenantAuthority authority = cloud.authority(CLINIC);
+        authority.ensureRoleGrant("doctor", List.of("user/*.read", "work/" + FIND));
+        authority.ensureLocalCredential("mari", "mari-tamm-1987", person);
+        authority.ensureClient("panel", "panel-secret", List.of("user/*.read", "work/" + FIND), "confidential",
+                List.of(PANEL));
+        doctor = signedIn("mari", "mari-tamm-1987");
+
+        assertEquals(200, authorise(cloud, "{\"rows\":[],\"purposes\":[\"find-subject\"]}").statusCode());
+        long until = System.currentTimeMillis() + 60_000;
+        while (!site.registerStanding(CLINIC).now().steps().contains(FIND)) {
+            assertTrue(System.currentTimeMillis() < until, "the purpose agreed in the cloud never stood on the site: "
+                    + site.registerStanding(CLINIC).now());
+            site.syncRound();
+        }
+
+        site.answers(new Calls.Answerer() {
+            @Override
+            public String kind() {
+                return FIND;
+            }
+
+            @Override
+            public java.util.Map<String, Object> answer(Calls.Asker asker,
+                    java.util.Map<String, Object> slots) {
+                return answered(asker, slots).fields();
+            }
+
+            @Override
+            public Calls.Answer answered(
+                    Calls.Asker asker, java.util.Map<String, Object> slots) {
+                answered.add(asker.person() + " " + slots.get("code"));
+                // More than the step declares it answers, as a system the site reaches would say.
+                return new Calls.Answer(java.util.Map.of("reference", "PID-77",
+                        "found", 1, "name", "Mari Maasikas"), "PID-77", 1);
+            }
+        });
+        site.callsThrough(CLINIC, lane.origin().calls());
+        long held = System.currentTimeMillis() + 30_000;
+        while (!cloud.calls(CLINIC).orElseThrow().connected("site")) {
+            assertTrue(System.currentTimeMillis() < held, "the site never held its line for calls");
+            Thread.sleep(20);
+        }
+    }
+
+    /** The clinic's declaration with the step answered live, the purpose it serves and the records a person is. */
+    private static String withCalls(String declaration) {
+        if (declaration.contains("\"" + FIND + "\"")) {
+            return declaration;
+        }
+        assertTrue(declaration.contains("\"steps\":["), declaration);
+        // The clinic's own types, the list of {"name":...}; its dependencies name theirs in lists of strings.
+        java.util.regex.Matcher types = java.util.regex.Pattern.compile("\"types\":\\[(\\s*)\\{\"name\"")
+                .matcher(declaration);
+        assertTrue(types.find(), declaration);
+        String withTypes = declaration.substring(0, types.start()) + "\"types\":["
+                + "{\"name\":\"Parameters\",\"identity\":\"internal\",\"handling\":\"operational\"},"
+                + "{\"name\":\"Person\",\"identity\":\"internal\",\"handling\":\"operational\"},"
+                + types.group(1) + "{\"name\"" + declaration.substring(types.end());
+        return withTypes
+                .replaceFirst("\\{\"code\":\"" + CLINIC + "\",",
+                        "{\"code\":\"" + CLINIC + "\",\"purposes\":{\"find-subject\":"
+                                + "\"A doctor finds a person in what the site reaches\"},")
+                .replace("\"steps\":[", "\"steps\":[{\"code\":\"" + FIND + "\",\"slots\":{\"code\":\"Parameters\"},"
+                        + "\"live\":{\"answers\":[\"reference\",\"found\"]},\"registerPurpose\":\"find-subject\"},");
+    }
+
+    @Test
+    @Order(50)
+    @DisplayName("a doctor signed in at the cloud asks the site a question live and has its answer, only the fields "
+            + "the step declares, checked by the site against the cloud's keys")
+    @Proving({DboPromises.SYNC_A_PLACE_ANSWERS_ITS_ORIGINS_CALL_WITHIN_SECONDS,
+            DboPromises.SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN,
+            DboPromises.PROC_A_CALL_IS_ANSWERED_ONLY_WITHIN_WHAT_ITS_STEP_DECLARES})
+    void aDoctorAtTheCloudAsksTheSiteLive() throws Exception {
+        callsReady();
+
+        long began = System.nanoTime();
+        PlaceCalls.Outcome outcome = cloud.calls(CLINIC).orElseThrow()
+                .ask("site", FIND, java.util.Map.of("code", "38001010000"), doctor);
+        java.time.Duration took = java.time.Duration.ofNanos(System.nanoTime() - began);
+
+        assertTrue(outcome instanceof PlaceCalls.Outcome.Answered, "not answered: " + outcome);
+        java.util.Map<String, Object> fields = ((PlaceCalls.Outcome.Answered) outcome).fields();
+        assertEquals(java.util.Set.of("reference", "found"), fields.keySet(), "the answer carried what the step "
+                + "does not declare: " + fields);
+        assertEquals("PID-77", fields.get("reference"));
+        assertEquals(1, ((Number) fields.get("found")).intValue());
+        assertTrue(took.toSeconds() < 5, "answered in " + took);
+        assertTrue(answered.contains("Practitioner/" + doctorPractitioner + " 38001010000"),
+                "the site's answerer was not told who asked: " + answered);
+    }
+
+    @Test
+    @Order(51)
+    @DisplayName("a call the cloud asks with a system's token, or the site does not answer, is refused, and "
+            + "nothing at the site answers it")
+    @Proving({DboPromises.SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN,
+            DboPromises.SYNC_A_CALL_TO_A_PLACE_THAT_CANNOT_ANSWER_IS_TOLD_SO})
+    void aCallNoPersonAsksIsRefused() throws Exception {
+        callsReady();
+        int before = answered.size();
+        PlaceCalls calls = cloud.calls(CLINIC).orElseThrow();
+
+        assertEquals(new PlaceCalls.Outcome.Failed(
+                        "this place could not check who asked"),
+                calls.ask("site", FIND, java.util.Map.of("code", "1"), writer(cloud, CLINIC)));
+        assertTrue(calls.ask("site", "jaam.device.state", java.util.Map.of(), doctor)
+                        instanceof PlaceCalls.Outcome.NotConnected,
+                "a kind the site does not answer");
+        assertTrue(calls.ask("elsewhere", FIND, java.util.Map.of(), doctor)
+                        instanceof PlaceCalls.Outcome.NotConnected,
+                "a place holding no line");
+        assertEquals(before, answered.size(), "something at the site answered a refused call");
+    }
+
+    @Test
+    @Order(52)
+    @DisplayName("every call is on the site's trail as the doctor who asked, naming whom it was about by the "
+            + "answering system's reference and nothing that was asked, and the entry reaches the cloud")
+    @Proving(DboPromises.SYNC_EVERY_CALL_TO_A_PLACE_IS_ON_ITS_TRAIL)
+    void aCallIsOnTheSitesTrailAndComesHome() throws Exception {
+        callsReady();
+        cloud.calls(CLINIC).orElseThrow().ask("site", FIND, java.util.Map.of("code", "48712120000"), doctor);
+
+        String newest = read(site, CLINIC, "AuditEvent?_sort=-date&_count=5");
+        assertTrue(newest.contains("\"code\":\"call\"") && newest.contains("Practitioner/" + doctorPractitioner),
+                "the call is not on the site's trail as the doctor who asked: " + newest);
+        // The newest call on the site's trail, as its door lists it, read as the store keeps it.
+        String newestCall = null;
+        for (com.fasterxml.jackson.databind.JsonNode found : new com.fasterxml.jackson.databind.ObjectMapper()
+                .readTree(newest).path("entry")) {
+            if ("call".equals(found.path("resource").path("type").path("code").asText())) {
+                newestCall = found.path("resource").path("id").asText();
+                break;
+            }
+        }
+        assertTrue(newestCall != null, "no call among the site's newest entries: " + newest);
+        String entry = new String(site.runtime(CLINIC).orElseThrow().engine().get("AuditEntry", newestCall)
+                .orElseThrow().payload(), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(entry.contains("\"" + FIND + "\"") && entry.contains("PID-77"),
+                "the site's entry does not name the step and whom it was about: " + entry);
+        assertTrue(entry.contains("\"outcome\":\"answered\"") || entry.contains("answered"), entry);
+        assertTrue(!entry.contains("48712120000") && !entry.contains("Maasikas"),
+                "what was asked or answered went on the site's trail: " + entry);
+
+        long until = System.currentTimeMillis() + 60_000;
+        while (!read(cloud, CLINIC, "AuditEvent?_sort=-date&_count=50").contains("Practitioner/" + doctorPractitioner)) {
+            assertTrue(System.currentTimeMillis() < until, "the call's entry never reached the cloud");
+            site.syncRound();
+        }
+    }
+
+    @Test
+    @Order(53)
+    @DisplayName("the doctor the site answered signs in on none of its pages: the site's own authority takes no "
+            + "token the cloud signed")
+    @Proving(DboPromises.SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN)
+    void theCloudsDoctorSignsInOnNoneOfTheSitesPages() throws Exception {
+        callsReady();
+
+        assertTrue(site.authority(CLINIC).validate(doctor).isEmpty(),
+                "the site's authority took a token the cloud signed");
+        HttpResponse<String> page = http.send(HttpRequest.newBuilder(
+                        URI.create(base(site, CLINIC) + "/fhir/Observation"))
+                        .header("Authorization", "Bearer " + doctor).GET().build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(401, page.statusCode(), page.body());
+        assertTrue(cloud.authority(CLINIC).validate(doctor).isPresent(), "the doctor is not signed in at the cloud");
+    }
+
+    /** What the cloud signs a person in with: their login and password, through the panel, for its token. */
+    private static String signedIn(String login, String password) throws Exception {
+        HttpResponse<String> given = http.send(HttpRequest.newBuilder(
+                        URI.create(base(cloud, CLINIC) + "/oidc/authorize/login"))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("client_id=panel&redirect_uri="
+                                + java.net.URLEncoder.encode(PANEL, java.nio.charset.StandardCharsets.UTF_8)
+                                + "&login=" + login + "&password=" + password)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        String location = given.headers().firstValue("Location").orElseThrow(
+                () -> new AssertionError("no code: " + given.statusCode() + " " + given.body()));
+        String code = location.replaceAll(".*[?&]code=([^&]+).*", "$1");
+        HttpResponse<String> tokens = http.send(HttpRequest.newBuilder(
+                        URI.create(base(cloud, CLINIC) + "/oidc/token"))
+                        .header("Content-Type", "application/x-www-form-urlencoded")
+                        .POST(HttpRequest.BodyPublishers.ofString("grant_type=authorization_code&client_id=panel"
+                                + "&client_secret=panel-secret&code=" + code + "&redirect_uri="
+                                + java.net.URLEncoder.encode(PANEL, java.nio.charset.StandardCharsets.UTF_8)))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, tokens.statusCode(), tokens.body());
+        String token = Extracted.tokenIn(tokens.body());
+        String claims = new String(java.util.Base64.getUrlDecoder().decode(token.split("\\.")[1]),
+                java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(claims.contains("\"fhirUser\":\"Practitioner/") && claims.contains("work/" + FIND),
+                "the doctor's token does not name them, or the step: " + claims);
+        return token;
+    }
+
+    /** A record written at the node's clinic, by its id. */
+    private static String created(TenantRuntimeManager node, String type, String body) throws Exception {
+        HttpResponse<String> written = http.send(HttpRequest.newBuilder(
+                        URI.create(base(node, CLINIC) + "/fhir/" + type))
+                        .header("Authorization", "Bearer " + writer(node, CLINIC))
+                        .header("Content-Type", "application/fhir+json")
+                        .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(201, written.statusCode(), written.body());
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(written.body()).path("id").asText();
     }
 }

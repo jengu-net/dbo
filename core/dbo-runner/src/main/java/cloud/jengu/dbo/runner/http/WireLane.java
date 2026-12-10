@@ -558,7 +558,51 @@ public class WireLane implements Lane {
                 return named;
             }
         };
+        cloud.jengu.dbo.runner.transport.Calls calls = new cloud.jengu.dbo.runner.transport.Calls() {
+            @Override
+            public java.util.Optional<cloud.jengu.dbo.runner.transport.Call> hold(
+                    java.util.Set<String> kinds, cloud.jengu.dbo.runner.transport.CallAnswer answered) {
+                Map<String, Object> body = verb();
+                body.put(LaneVerbs.KINDS, List.copyOf(kinds));
+                body.put(LaneVerbs.QUIET_MILLIS,
+                        cloud.jengu.dbo.runner.transport.PlaceCalls.QUIET.toMillis());
+                if (answered != null) {
+                    Map<String, Object> answer = new LinkedHashMap<>();
+                    answer.put(LaneVerbs.KEY, answered.key());
+                    answer.put(LaneVerbs.FIELDS, RecordWire.encode(answered.fields()));
+                    if (answered.failure() != null) {
+                        answer.put(LaneVerbs.FAILURE, answered.failure());
+                    }
+                    body.put(LaneVerbs.ANSWERED, answer);
+                }
+                Map<?, ?> said = post(LaneVerbs.CALLS, body) instanceof Map<?, ?> map ? map : Map.of();
+                if (!(said.get(LaneVerbs.CALL) instanceof Map<?, ?> call)) {
+                    return java.util.Optional.empty();
+                }
+                Object askedBy = call.get(LaneVerbs.ASKED_BY);
+                return java.util.Optional.of(new cloud.jengu.dbo.runner.transport.Call(
+                        String.valueOf(call.get(LaneVerbs.KEY)), String.valueOf(call.get(LaneVerbs.KIND)),
+                        cloud.jengu.dbo.runner.transport.CallAnswer.fieldsOf(call.get(LaneVerbs.SLOTS)),
+                        askedBy == null ? null : String.valueOf(askedBy)));
+            }
+
+            @Override
+            public Vouching vouching() {
+                Map<?, ?> said = post(LaneVerbs.CALLERS, verb()) instanceof Map<?, ?> map ? map : Map.of();
+                Object issuer = said.get(LaneVerbs.ISSUER);
+                Object jwks = said.get(LaneVerbs.JWKS);
+                if (issuer == null || jwks == null) {
+                    throw new IllegalStateException(tenant + ": the origin named nobody who signs its people in");
+                }
+                return new Vouching(String.valueOf(issuer), String.valueOf(jwks));
+            }
+        };
         return new cloud.jengu.dbo.runner.transport.Origin() {
+            @Override
+            public cloud.jengu.dbo.runner.transport.Calls calls() {
+                return calls;
+            }
+
             @Override
             public cloud.jengu.dbo.runner.transport.Trail trail() {
                 return trail;

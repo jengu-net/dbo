@@ -558,6 +558,85 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return java.util.Optional.ofNullable(verbServices.get(code));
     }
 
+    private final Map<String, cloud.jengu.dbo.runner.transport.PlaceCalls> placeCalls =
+            new ConcurrentHashMap<>();
+
+    /**
+     * The calls a tenant makes to its places (decision 014): asked here, answered by the place over the request it
+     * holds open, or said at once not to be connected. Empty for a tenant this node does not serve.
+     */
+    public java.util.Optional<cloud.jengu.dbo.runner.transport.PlaceCalls> calls(String code) {
+        return java.util.Optional.ofNullable(placeCalls.get(code));
+    }
+
+    private final java.util.Set<cloud.jengu.dbo.runner.transport.Calls.Answerer> answerers =
+            ConcurrentHashMap.newKeySet();
+    private final Map<String, cloud.jengu.dbo.runner.transport.Calls> callsFrom = new ConcurrentHashMap<>();
+    private final Map<String, cloud.jengu.dbo.runner.transport.CallLine> callLines = new ConcurrentHashMap<>();
+    /** How often each person asks each kind at a place: kept across its line re-opening, in memory. */
+    private final Map<String, CallRate> callRates = new ConcurrentHashMap<>();
+
+    /** What this node answers calls of a kind with, at every place it serves. */
+    public void answers(cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+        answerers.add(answerer);
+        callsFrom.keySet().forEach(this::holdTheLine);
+    }
+
+    /** An answerer gone: its kind is no longer answered here. */
+    public void answersNoMore(cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
+        answerers.remove(answerer);
+        callsFrom.keySet().forEach(this::holdTheLine);
+    }
+
+    /**
+     * The line a place holds for its origin's calls, or null when the link carries none or is let go. The place holds
+     * it open while something here answers a kind.
+     */
+    public void callsThrough(String place, cloud.jengu.dbo.runner.transport.Calls calls) {
+        if (calls == null) {
+            callsFrom.remove(place);
+        } else {
+            callsFrom.put(place, calls);
+        }
+        holdTheLine(place);
+    }
+
+    private synchronized void holdTheLine(String place) {
+        cloud.jengu.dbo.runner.transport.CallLine held = callLines.remove(place);
+        if (held != null) {
+            held.close();
+        }
+        cloud.jengu.dbo.runner.transport.Calls calls = callsFrom.get(place);
+        if (calls != null && !answerers.isEmpty()) {
+            // Each asker checked against the origin's keys, for calls only: never
+            // registered with this place's own authority, which signs nobody in
+            // on the origin's word.
+            cloud.jengu.dbo.auth.OriginCallers callers = new cloud.jengu.dbo.auth.OriginCallers(() -> {
+                cloud.jengu.dbo.runner.transport.Calls.Vouching vouching = calls.vouching();
+                return new cloud.jengu.dbo.auth.OriginCallers.Keys(vouching.issuer(), vouching.jwks());
+            });
+            // And every call passes the membrane before anything answers it: a
+            // step declared answered live here, the asker's to take, its
+            // purpose agreed in the register as this place holds it, asked
+            // through its slots and answered with its declared fields only.
+            CallMembrane membrane = new CallMembrane(
+                    () -> runtime(place).map(TenantRuntime::spec).orElse(null),
+                    () -> registerStanding(place).now(),
+                    callRates.computeIfAbsent(place, code -> new CallRate()));
+            callLines.put(place, cloud.jengu.dbo.runner.transport.CallLine.open(place, calls,
+                    token -> callers.verified(token).map(caller ->
+                            new cloud.jengu.dbo.runner.transport.Calls.Asker(caller.subject(),
+                                    caller.person(), caller.scopes(), caller.roles())),
+                    membrane.around(java.util.List.copyOf(answerers)),
+                    // Each call on the place's own trail, answered or refused,
+                    // as the person who asked: home with the rest of it.
+                    new CallTrail(() -> runtime(place).map(TenantRuntime::engine)
+                            .filter(cloud.jengu.dbo.policy.PolicyObjectStore.class::isInstance)
+                            .map(cloud.jengu.dbo.policy.PolicyObjectStore.class::cast)
+                            .orElse(null))));
+        }
+    }
+
     /**
      * Carriers a host registered for the stream protocol, and the door each
      * holds open per tenant.
@@ -5672,9 +5751,24 @@ public final class TenantRuntimeManager implements AutoCloseable {
             // host carries the verbs over itself.
             WorkGrants workGrants = new WorkGrants(authority);
             final String placeOf = spec.code();
+            // The calls this tenant makes to its places, held here in memory
+            // and answered over the requests its places hold open
+            // (decision 014): nothing of a call outlives its answer.
+            // Its places check each call's asker themselves, against the keys
+            // this tenant's authority signs its people in with — the authority
+            // serving it when they ask, not the one it came up with: a tenant
+            // brought up again has an authority of its own, and the registry
+            // outlives it.
+            cloud.jengu.dbo.runner.transport.PlaceCalls toItsPlaces = placeCalls.computeIfAbsent(
+                    spec.code(), code -> new cloud.jengu.dbo.runner.transport.PlaceCalls(() -> {
+                        cloud.jengu.dbo.auth.TenantAuthority vouching = authority(code);
+                        return vouching == null ? null
+                                : new cloud.jengu.dbo.runner.transport.Calls.Vouching(vouching.issuer(),
+                                        vouching.jwksJson());
+                    }));
             cloud.jengu.dbo.runner.transport.LaneVerbService verbs =
                     new cloud.jengu.dbo.runner.transport.LaneVerbService(workGrants,
-                            workGrants, laneFactory, () -> placeServedBy(placeOf));
+                            workGrants, laneFactory, () -> placeServedBy(placeOf), toItsPlaces);
             verbServices.put(spec.code(), verbs);
             openTheDoorIfWanted(spec.code(), authority, verbs, claimable);
             // And on every carrier a host registered, which chose to carry
@@ -8282,6 +8376,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        callLines.values().forEach(cloud.jengu.dbo.runner.transport.CallLine::close);
+        callLines.clear();
         closing = true;
         running = false;
         // WAITED for, not merely asked to stop. An interrupt ends the sleep

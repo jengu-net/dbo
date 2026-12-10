@@ -293,6 +293,16 @@ spec:
                         type: array
                         items:
                           type: string
+                      # A step answered live: a person's call to a place,
+                      # answered in the same exchange and kept nowhere, naming
+                      # the fields its answer carries.
+                      live:
+                        type: object
+                        properties:
+                          answers:
+                            type: array
+                            items:
+                              type: string
                       # The organisations, as <system>|<value>, whose held
                       # records a worker performing it reads.
                       readsHeldTo:
