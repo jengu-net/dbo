@@ -573,6 +573,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
             ConcurrentHashMap.newKeySet();
     private final Map<String, cloud.jengu.dbo.runner.transport.Calls> callsFrom = new ConcurrentHashMap<>();
     private final Map<String, cloud.jengu.dbo.runner.transport.CallLine> callLines = new ConcurrentHashMap<>();
+    /** How often each person asks each kind at a place: kept across its line re-opening, in memory. */
+    private final Map<String, CallRate> callRates = new ConcurrentHashMap<>();
 
     /** What this node answers calls of a kind with, at every place it serves. */
     public void answers(cloud.jengu.dbo.runner.transport.Calls.Answerer answerer) {
@@ -619,7 +621,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
             // through its slots and answered with its declared fields only.
             CallMembrane membrane = new CallMembrane(
                     () -> runtime(place).map(TenantRuntime::spec).orElse(null),
-                    () -> registerStanding(place).now());
+                    () -> registerStanding(place).now(),
+                    callRates.computeIfAbsent(place, code -> new CallRate()));
             callLines.put(place, cloud.jengu.dbo.runner.transport.CallLine.open(place, calls,
                     token -> callers.verified(token).map(caller ->
                             new cloud.jengu.dbo.runner.transport.Calls.Asker(caller.subject(),

@@ -3401,6 +3401,12 @@ public enum DboPromises implements Promise {
             + "is answered with nothing. The check is for calls alone: it signs nobody in on the "
             + "place's own pages."),
 
+    SYNC_A_PERSON_ASKS_A_PLACE_ONLY_SO_OFTEN(
+            "A person may ask a place one kind of question at most thirty times in any minute; past "
+            + "it they are refused, and the refusal is on the place's trail like any other. Every "
+            + "question they ask counts, refused or not, and the count is per person and kind, so "
+            + "one person's asking never holds back another's."),
+
     SYNC_EVERY_CALL_TO_A_PLACE_IS_ON_ITS_TRAIL(
             "Every call to a place, answered or refused, is on the place's trail as the person who "
             + "asked: which question, in which roles, how it ended and why, how many it matched and "

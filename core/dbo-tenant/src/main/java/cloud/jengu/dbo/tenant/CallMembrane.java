@@ -13,7 +13,8 @@ import java.util.function.Supplier;
 /**
  * What every call passes at a place before anything answers it (item 039): its kind is a step the tenant declares
  * answered live, the person asking may take that step, the register agrees to what the step serves, and the call is
- * asked only through the step's slots; what comes back is cut to the fields the step declares its answer carries.
+ * asked only through the step's slots, and they have not asked it too often; what comes back is cut to the fields the
+ * step declares its answer carries.
  *
  * <p>Read on the spot, each call: a declaration changed or a row withdrawn holds at the next call, at a place as at
  * its origin, from the copy of the register the place holds while its line is down.
@@ -22,14 +23,21 @@ final class CallMembrane {
 
     private final Supplier<TenantSpec> declared;
     private final Supplier<RegisterStanding.Standing> standing;
+    private final CallRate rate;
 
     /**
      * @param declared the tenant's declaration as the place holds it now
      * @param standing what stands of the tenant's register at the place now
      */
     CallMembrane(Supplier<TenantSpec> declared, Supplier<RegisterStanding.Standing> standing) {
+        this(declared, standing, new CallRate());
+    }
+
+    /** @param rate how often each person may ask each kind, counted at the place across its lines */
+    CallMembrane(Supplier<TenantSpec> declared, Supplier<RegisterStanding.Standing> standing, CallRate rate) {
         this.declared = declared;
         this.standing = standing;
+        this.rate = rate;
     }
 
     /**
@@ -62,6 +70,11 @@ final class CallMembrane {
 
     private Calls.Answer passed(Calls.Answerer answerer, Calls.Asker asker, Map<String, Object> slots) {
         String kind = answerer.kind();
+        // Counted first, whatever the checks below say, so asking again and again is held whether it is answered.
+        if (!rate.admits(asker.subject(), kind)) {
+            throw new Calls.Refused(asker.person() + " asked '" + kind + "' more than " + CallRate.PER_MINUTE
+                    + " times in a minute");
+        }
         TenantSpec.Step step = live(kind).orElseThrow(() -> new Calls.Refused(
                 "'" + kind + "' is not a step this tenant answers live"));
         if (!Scopes.coversStep(asker.scopes(), kind)) {

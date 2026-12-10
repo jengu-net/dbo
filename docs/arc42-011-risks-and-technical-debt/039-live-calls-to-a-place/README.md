@@ -5,7 +5,8 @@ step the tenant declares answered live (2), carried over a request the place hol
 within five seconds, or the asker told at once the place is not connected (3), and answered only for a person the
 place checked itself against its origin's keys (4), and only within what its step declares — the step answered live,
 the asker's to take, its purpose agreed, its slots only, its declared fields back (5), every call on the place's
-trail as the person who asked (6). Next: a rate per person and kind (7), then the proof on two nodes (8).**
+trail as the person who asked (6), at most thirty of one kind a minute from one person (7). Next: the proof on two
+nodes (8).**
 
 # Live calls to a place
 
@@ -51,13 +52,16 @@ limiter, a WebSocket endpoint in core (its server is the JDK's `HttpServer`, whi
 | 4 | **The person verified at the place for calls only**: the place's authority trusts its origin's authority's keys for the call surface — never as a sign-in on the place's own pages | **DONE** 2026-12-10 — a call carries the token its origin signed the asker in with; the place fetches its origin's issuer and keys over its own link (the `callers` verb, a place's credential only) and checks the token itself (`OriginCallers`: its signature, issuer and expiry, no refresh token, a practitioner rather than a system), answering nobody it cannot check and telling the answerer who asked (`Calls.Asker`). `OriginCallers` is never registered with the place's authority, so the origin's people sign in on none of its pages — by construction here; step 8 proves it on the harness's two nodes (`SYNC_A_PLACE_ANSWERS_ONLY_A_PERSON_ITS_ORIGIN_SIGNED_IN`; `ACallsAskerIsCheckedAgainstItsOriginsKeysTest`, `AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest`, mutation-checked) |
 | 5 | **The membrane**: the kind declared at the place, the person's scope for its step and a role they hold, the register permitting its purpose, a rate per person and kind; the answer cut to its declared fields | **DONE** 2026-12-10 — `CallMembrane` in front of every answerer at a place, read at each call: the kind a step the place's declaration answers live, the asker's scopes covering it (`work/<step>` or its process's, which a role they hold grants), every register row of the step standing as the place holds the register, only the step's slots asked; the answer cut to `live.answers`. The rate is step 7's (`PROC_A_CALL_IS_ANSWERED_ONLY_WITHIN_WHAT_ITS_STEP_DECLARES`; `ACallIsAnsweredOnlyWithinWhatItsStepDeclaresTest`, mutation-checked) |
 | 6 | **The audit entry**: for every call answered or refused — who, in which role, which kind, when, the outcome, how many matched, the subject named only by the answering system's own reference — on the place's trail, home with the rest | **DONE** 2026-12-10 — the place's `CallLine` tells a `Calls.Trail` how each call ended (answered, refused — unchecked asker, no answerer, or the membrane's `Calls.Refused` — or failed); `CallTrail` records it on the place's own recorder as the person who asked (`unchecked-caller` where nobody could be checked), code `call`, with the kind, roles, outcome, reason, how many matched and the subject the answerer named (`Calls.Answer`) — never the slots or the answer's fields; a call the trail cannot take is not answered. Home with the rest of the trail as every custom entry goes (`SYNC_WHAT_WAS_SAID_OF_A_PLACES_WORK_GOES_HOME_WITH_IT`, its basis) (`SYNC_EVERY_CALL_TO_A_PLACE_IS_ON_ITS_TRAIL`; `EveryCallToAPlaceIsOnItsTrailTest`, `AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest`, mutation-checked) |
-| 7 | **A rate limiter**: per person and kind at the place, refusing past it, the refusal on the trail | NEXT |
-| 8 | **Proof on a harness origin and place**, a promise per behaviour, naming no consumer | READY needs 3–7 |
+| 7 | **A rate limiter**: per person and kind at the place, refusing past it, the refusal on the trail | **DONE** 2026-12-10 — `CallRate` in the membrane, first of its checks: thirty calls of one kind per person in any sliding minute, every call counted refused or not, past it refused (`Calls.Refused`, so on the trail as refused); counted in memory per place and kept across its line re-opening (`SYNC_A_PERSON_ASKS_A_PLACE_ONLY_SO_OFTEN`; `APersonAsksAPlaceOnlySoOftenTest`, mutation-checked) |
+| 8 | **Proof on a harness origin and place**, a promise per behaviour, naming no consumer — among them that the origin's people sign in on none of the place's pages | NEXT |
 
-Critical path: 7 → 8.
+Critical path: 8.
 
 ## Decisions
 
+- **Thirty calls of one kind a minute from one person, counted in memory** (2026-12-10, assumed): enough for a person
+  typing and refining a search, not for a script; a count kept on disk would write at every call, which a call is
+  never to do. Fixed for now; a step may come to declare its own.
 - **A call the trail cannot take is not answered** (2026-12-10, assumed): every call is to be on the place's trail, so
   a place whose recorder refuses answers nothing rather than answering unrecorded.
 
@@ -95,8 +99,8 @@ Critical path: 7 → 8.
   calls must not become a sign-in on the place's pages.
 - **The JDK `HttpServer` speaks no WebSocket**: a WebSocket carrier lives only in an assembly with a servlet container;
   long-held HTTP works on the shared server as the lane does.
-- **Nothing limits a rate today**: the planned `TEN_FAIRNESS_QUOTAS` is not this, and the first limiter decides where
-  counts live on a place that restarts.
+- **A place's counts live in memory**: a restart forgets them, letting at most one more minute's calls through; the
+  planned `TEN_FAIRNESS_QUOTAS` is not this.
 
 ## Not done here
 
