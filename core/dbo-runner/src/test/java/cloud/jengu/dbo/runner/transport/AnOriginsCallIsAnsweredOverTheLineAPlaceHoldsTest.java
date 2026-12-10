@@ -50,7 +50,9 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
 
     @AfterEach
     void closeEverything() throws Exception {
-        for (AutoCloseable one : opened) {
+        // The lines before the servers they hold requests at: a line left running against a stopped server
+        // would knock on a port another test may be given next.
+        for (AutoCloseable one : opened.reversed()) {
             one.close();
         }
     }

@@ -1289,6 +1289,13 @@ public enum DboPromises implements Promise {
             + "match — which would be a deployment approving its own widening. Never having "
             + "read a register is a different answer from having read a different one."),
 
+    PROC_A_CALL_IS_ANSWERED_ONLY_WITHIN_WHAT_ITS_STEP_DECLARES(
+            "A call reaches whatever answers it at a place only when it asks a step the tenant "
+            + "declares answered live, the person asking may take that step, the tenant's register "
+            + "agrees to what the step serves, and it is asked only with what the step takes; its "
+            + "answer carries back only the fields the step declares. Each is read at the call, so "
+            + "a step withdrawn or a purpose no longer agreed holds from the next call on."),
+
     PROC_A_STEP_ANSWERED_LIVE_ONLY_READS(
             "A tenant may declare a step answered live: a person's call to a place, answered in "
             + "the same exchange and kept nowhere. It names the fields its answer carries and is "

@@ -613,11 +613,18 @@ public final class TenantRuntimeManager implements AutoCloseable {
                 cloud.jengu.dbo.runner.transport.Calls.Vouching vouching = calls.vouching();
                 return new cloud.jengu.dbo.auth.OriginCallers.Keys(vouching.issuer(), vouching.jwks());
             });
+            // And every call passes the membrane before anything answers it: a
+            // step declared answered live here, the asker's to take, its
+            // purpose agreed in the register as this place holds it, asked
+            // through its slots and answered with its declared fields only.
+            CallMembrane membrane = new CallMembrane(
+                    () -> runtime(place).map(TenantRuntime::spec).orElse(null),
+                    () -> registerStanding(place).now());
             callLines.put(place, cloud.jengu.dbo.runner.transport.CallLine.open(place, calls,
                     token -> callers.verified(token).map(caller ->
                             new cloud.jengu.dbo.runner.transport.Calls.Asker(caller.subject(),
                                     caller.person(), caller.scopes(), caller.roles())),
-                    java.util.List.copyOf(answerers)));
+                    membrane.around(java.util.List.copyOf(answerers))));
         }
     }
 

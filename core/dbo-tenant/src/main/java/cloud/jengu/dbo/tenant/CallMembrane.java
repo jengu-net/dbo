@@ -1,0 +1,89 @@
+package cloud.jengu.dbo.tenant;
+
+import cloud.jengu.dbo.auth.Scopes;
+import cloud.jengu.dbo.runner.transport.Calls;
+import cloud.jengu.dbo.tenant.api.RegisterStanding;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Supplier;
+
+/**
+ * What every call passes at a place before anything answers it (item 039): its kind is a step the tenant declares
+ * answered live, the person asking may take that step, the register agrees to what the step serves, and the call is
+ * asked only through the step's slots; what comes back is cut to the fields the step declares its answer carries.
+ *
+ * <p>Read on the spot, each call: a declaration changed or a row withdrawn holds at the next call, at a place as at
+ * its origin, from the copy of the register the place holds while its line is down.
+ */
+final class CallMembrane {
+
+    private final Supplier<TenantSpec> declared;
+    private final Supplier<RegisterStanding.Standing> standing;
+
+    /**
+     * @param declared the tenant's declaration as the place holds it now
+     * @param standing what stands of the tenant's register at the place now
+     */
+    CallMembrane(Supplier<TenantSpec> declared, Supplier<RegisterStanding.Standing> standing) {
+        this.declared = declared;
+        this.standing = standing;
+    }
+
+    /**
+     * Each answerer behind the membrane. None is left out for a kind not declared now: the declaration is read at
+     * each call, so one declared later is answered then, and one withdrawn is refused at its next call.
+     */
+    List<Calls.Answerer> around(Collection<Calls.Answerer> answerers) {
+        return answerers.stream().<Calls.Answerer>map(this::around).toList();
+    }
+
+    /** One answerer behind the membrane. */
+    Calls.Answerer around(Calls.Answerer answerer) {
+        return new Calls.Answerer() {
+            @Override
+            public String kind() {
+                return answerer.kind();
+            }
+
+            @Override
+            public Map<String, Object> answer(Calls.Asker asker, Map<String, Object> slots) {
+                return passed(answerer, asker, slots);
+            }
+        };
+    }
+
+    private Map<String, Object> passed(Calls.Answerer answerer, Calls.Asker asker, Map<String, Object> slots) {
+        String kind = answerer.kind();
+        TenantSpec.Step step = live(kind).orElseThrow(() -> new IllegalStateException(
+                "'" + kind + "' is not a step this tenant answers live"));
+        if (!Scopes.coversStep(asker.scopes(), kind)) {
+            throw new IllegalStateException(asker.person() + " may not take '" + kind + "'");
+        }
+        RegisterStanding.Standing now = standing.get();
+        if (now == null || !now.steps().contains(kind)) {
+            throw new IllegalStateException("the register does not agree to what '" + kind + "' serves");
+        }
+        for (String slot : slots.keySet()) {
+            if (!step.slots().containsKey(slot)) {
+                throw new IllegalStateException("'" + kind + "' is not asked with '" + slot + "'");
+            }
+        }
+        Map<String, Object> answered = answerer.answer(asker, slots);
+        Map<String, Object> carried = new LinkedHashMap<>();
+        for (String field : step.live().answers()) {
+            if (answered != null && answered.containsKey(field)) {
+                carried.put(field, answered.get(field));
+            }
+        }
+        return carried;
+    }
+
+    private Optional<TenantSpec.Step> live(String kind) {
+        TenantSpec spec = declared.get();
+        return spec == null ? Optional.empty() : spec.steps().stream()
+                .filter(step -> step.code().equals(kind) && step.answeredLive()).findFirst();
+    }
+}
