@@ -624,7 +624,13 @@ public final class TenantRuntimeManager implements AutoCloseable {
                     token -> callers.verified(token).map(caller ->
                             new cloud.jengu.dbo.runner.transport.Calls.Asker(caller.subject(),
                                     caller.person(), caller.scopes(), caller.roles())),
-                    membrane.around(java.util.List.copyOf(answerers))));
+                    membrane.around(java.util.List.copyOf(answerers)),
+                    // Each call on the place's own trail, answered or refused,
+                    // as the person who asked: home with the rest of it.
+                    new CallTrail(() -> runtime(place).map(TenantRuntime::engine)
+                            .filter(cloud.jengu.dbo.policy.PolicyObjectStore.class::isInstance)
+                            .map(cloud.jengu.dbo.policy.PolicyObjectStore.class::cast)
+                            .orElse(null))));
         }
     }
 

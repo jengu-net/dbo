@@ -59,6 +59,57 @@ public interface Calls {
         Optional<Asker> verified(String token);
     }
 
+    /**
+     * What a place answered, and what its trail says of it.
+     *
+     * @param fields  the answer's fields
+     * @param subject who the answer was about, by the answering system's own reference only — never an identifying
+     *                code or name — or null when it names nobody
+     * @param matched how many the question matched, or null when it does not say
+     */
+    record Answer(java.util.Map<String, Object> fields, String subject, Integer matched) {
+
+        public Answer {
+            fields = fields == null ? java.util.Map.of() : java.util.Map.copyOf(fields);
+        }
+    }
+
+    /** A call the place will not answer, and why: refused, not failed. */
+    final class Refused extends RuntimeException {
+
+        public Refused(String why) {
+            super(why);
+        }
+    }
+
+    /** How a call to a place ended. */
+    enum Ended {
+        /** Answered. */
+        ANSWERED,
+        /** Refused before anything answered it: the asker could not be checked, or the place's checks said no. */
+        REFUSED,
+        /** Taken, and not answered: whatever answers it could not. */
+        FAILED
+    }
+
+    /**
+     * The place's trail, told how every call ended (item 039): who asked, what, how it ended and why, and what the
+     * answer said of whom — never the question's fields or the answer's.
+     */
+    @FunctionalInterface
+    interface Trail {
+
+        /** Told nothing. */
+        Trail NONE = (call, asker, ended, why, answer) -> {};
+
+        /**
+         * @param asker  the person who asked as the place checked them, empty when it could not
+         * @param why    why it was refused or failed, or null when answered
+         * @param answer what was answered, or null when it was not
+         */
+        void ended(Call call, Optional<Asker> asker, Ended ended, String why, Answer answer);
+    }
+
     /** Answers the calls of one kind a place takes. */
     interface Answerer {
 
@@ -71,5 +122,13 @@ public interface Calls {
          * @throws RuntimeException when the place cannot answer, which the asker is told
          */
         java.util.Map<String, Object> answer(Asker asker, java.util.Map<String, Object> slots);
+
+        /**
+         * The answer with what the place's trail says of it: whom it was about, by the answering system's own
+         * reference, and how many it matched. An answerer that can say either says it here.
+         */
+        default Answer answered(Asker asker, java.util.Map<String, Object> slots) {
+            return new Answer(answer(asker, slots), null, null);
+        }
     }
 }

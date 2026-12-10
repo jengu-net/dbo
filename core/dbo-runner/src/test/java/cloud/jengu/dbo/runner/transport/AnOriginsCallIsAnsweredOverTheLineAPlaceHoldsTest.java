@@ -186,6 +186,53 @@ class AnOriginsCallIsAnsweredOverTheLineAPlaceHoldsTest {
         assertTrue(refused.getMessage().contains("holds no place"), refused.getMessage());
     }
 
+    @Test
+    @DisplayName("the place's trail is told how every call ended, and a call it cannot be told of is not answered")
+    @Proving(DboPromises.SYNC_EVERY_CALL_TO_A_PLACE_IS_ON_ITS_TRAIL)
+    void everyCallsEndingIsToldToTheTrail() throws Exception {
+        List<String> told = new CopyOnWriteArrayList<>();
+        java.util.concurrent.atomic.AtomicBoolean keeping = new java.util.concurrent.atomic.AtomicBoolean(true);
+        Calls.Trail trail = (call, asker, ended, why, answer) -> {
+            if (!keeping.get()) {
+                throw new IllegalStateException("the trail is full");
+            }
+            told.add(ended + " " + asker.map(Calls.Asker::person).orElse("-")
+                    + (answer == null ? "" : " " + answer.subject()));
+        };
+        opened.add(new CallLine("site-a", origin("site-a"), ASKERS, List.of(new Calls.Answerer() {
+            @Override
+            public String kind() {
+                return FIND;
+            }
+
+            @Override
+            public Map<String, Object> answer(Calls.Asker asker, Map<String, Object> slots) {
+                return answered(asker, slots).fields();
+            }
+
+            @Override
+            public Calls.Answer answered(Calls.Asker asker, Map<String, Object> slots) {
+                return switch (String.valueOf(slots.get("code"))) {
+                    case "refuse" -> throw new Calls.Refused("not agreed");
+                    case "fail" -> throw new IllegalStateException("the lab system is down");
+                    default -> new Calls.Answer(Map.of("found", 1), "PID-77", 1);
+                };
+            }
+        }), trail, wait -> true));
+        awaitConnected("site-a");
+
+        calls.ask("site-a", FIND, Map.of("code", "1"), MARI);
+        calls.ask("site-a", FIND, Map.of("code", "refuse"), MARI);
+        calls.ask("site-a", FIND, Map.of("code", "fail"), MARI);
+        calls.ask("site-a", FIND, Map.of("code", "1"), "token-of-somebody-else");
+        assertEquals(List.of("ANSWERED Practitioner/mari PID-77", "REFUSED Practitioner/mari",
+                "FAILED Practitioner/mari", "REFUSED -"), told);
+
+        keeping.set(false);
+        assertEquals(new PlaceCalls.Outcome.Failed("this place could not keep its trail of the call"),
+                calls.ask("site-a", FIND, Map.of("code", "1"), MARI));
+    }
+
     // --- the origin's door, and a place reaching it ---------------------------------------------------------
 
     /** The origin's line for calls as a participant reaches it: its lane's own door, on a real server. */

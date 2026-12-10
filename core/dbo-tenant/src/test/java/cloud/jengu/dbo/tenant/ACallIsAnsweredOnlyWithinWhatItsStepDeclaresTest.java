@@ -99,7 +99,7 @@ class ACallIsAnsweredOnlyWithinWhatItsStepDeclaresTest {
     }
 
     private static void assertRefused(String said, Runnable call) {
-        IllegalStateException refused = assertThrows(IllegalStateException.class, call::run);
+        Calls.Refused refused = assertThrows(Calls.Refused.class, call::run);
         assertTrue(refused.getMessage().contains(said), "refused for something else: " + refused.getMessage());
     }
 }

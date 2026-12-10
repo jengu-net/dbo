@@ -27,6 +27,7 @@ public final class CallLine implements AutoCloseable {
     private final Calls calls;
     private final Map<String, Calls.Answerer> answerers;
     private final Calls.Askers askers;
+    private final Calls.Trail trail;
     private final Function<Duration, Boolean> pause;
     private final Thread thread;
     private volatile boolean open = true;
@@ -41,14 +42,26 @@ public final class CallLine implements AutoCloseable {
      */
     public static CallLine open(String place, Calls calls, Calls.Askers askers,
             Iterable<Calls.Answerer> answerers) {
-        return new CallLine(place, calls, askers, answerers, CallLine::sleep);
+        return open(place, calls, askers, answerers, Calls.Trail.NONE);
+    }
+
+    /** The same, telling the place's trail how each call ended. */
+    public static CallLine open(String place, Calls calls, Calls.Askers askers,
+            Iterable<Calls.Answerer> answerers, Calls.Trail trail) {
+        return new CallLine(place, calls, askers, answerers, trail, CallLine::sleep);
     }
 
     CallLine(String place, Calls calls, Calls.Askers askers, Iterable<Calls.Answerer> answerers,
             Function<Duration, Boolean> pause) {
+        this(place, calls, askers, answerers, Calls.Trail.NONE, pause);
+    }
+
+    CallLine(String place, Calls calls, Calls.Askers askers, Iterable<Calls.Answerer> answerers,
+            Calls.Trail trail, Function<Duration, Boolean> pause) {
         this.place = place;
         this.calls = calls;
         this.askers = askers;
+        this.trail = trail;
         Map<String, Calls.Answerer> byKind = new java.util.LinkedHashMap<>();
         answerers.forEach(answerer -> byKind.put(answerer.kind(), answerer));
         this.answerers = Map.copyOf(byKind);
@@ -96,10 +109,6 @@ public final class CallLine implements AutoCloseable {
     }
 
     private CallAnswer answer(Call call) {
-        Calls.Answerer answerer = answerers.get(call.kind());
-        if (answerer == null) {
-            return CallAnswer.failed(call.key(), "this place answers no call of kind '" + call.kind() + "'");
-        }
         // The asker is checked here, against the origin's keys, before anything answers: the place takes nobody's
         // word for who asked, its origin's included.
         java.util.Optional<Calls.Asker> asker;
@@ -109,13 +118,35 @@ public final class CallLine implements AutoCloseable {
             asker = java.util.Optional.empty();
         }
         if (asker.isEmpty()) {
-            return CallAnswer.failed(call.key(), "this place could not check who asked");
+            return ended(call, asker, Calls.Ended.REFUSED, "this place could not check who asked", null);
+        }
+        Calls.Answerer answerer = answerers.get(call.kind());
+        if (answerer == null) {
+            return ended(call, asker, Calls.Ended.REFUSED,
+                    "this place answers no call of kind '" + call.kind() + "'", null);
         }
         try {
-            return CallAnswer.of(call.key(), answerer.answer(asker.get(), call.slots()));
+            return ended(call, asker, Calls.Ended.ANSWERED, null, answerer.answered(asker.get(), call.slots()));
+        } catch (Calls.Refused refused) {
+            return ended(call, asker, Calls.Ended.REFUSED, String.valueOf(refused.getMessage()), null);
         } catch (RuntimeException cannot) {
-            return CallAnswer.failed(call.key(), String.valueOf(cannot.getMessage()));
+            return ended(call, asker, Calls.Ended.FAILED, String.valueOf(cannot.getMessage()), null);
         }
+    }
+
+    /** The call's answer, its ending told to the place's trail first: a trail that cannot say it fails the call. */
+    private CallAnswer ended(Call call, java.util.Optional<Calls.Asker> asker, Calls.Ended ended, String why,
+            Calls.Answer answer) {
+        try {
+            trail.ended(call, asker, ended, why, answer);
+        } catch (RuntimeException unsaid) {
+            LOG.warn("{}: a call of kind '{}' could not be put on the trail, and is not answered: {}", place,
+                    call.kind(), unsaid.getMessage());
+            return CallAnswer.failed(call.key(), "this place could not keep its trail of the call");
+        }
+        return ended == Calls.Ended.ANSWERED
+                ? CallAnswer.of(call.key(), answer.fields())
+                : CallAnswer.failed(call.key(), why);
     }
 
     @Override

@@ -50,35 +50,41 @@ final class CallMembrane {
 
             @Override
             public Map<String, Object> answer(Calls.Asker asker, Map<String, Object> slots) {
+                return passed(answerer, asker, slots).fields();
+            }
+
+            @Override
+            public Calls.Answer answered(Calls.Asker asker, Map<String, Object> slots) {
                 return passed(answerer, asker, slots);
             }
         };
     }
 
-    private Map<String, Object> passed(Calls.Answerer answerer, Calls.Asker asker, Map<String, Object> slots) {
+    private Calls.Answer passed(Calls.Answerer answerer, Calls.Asker asker, Map<String, Object> slots) {
         String kind = answerer.kind();
-        TenantSpec.Step step = live(kind).orElseThrow(() -> new IllegalStateException(
+        TenantSpec.Step step = live(kind).orElseThrow(() -> new Calls.Refused(
                 "'" + kind + "' is not a step this tenant answers live"));
         if (!Scopes.coversStep(asker.scopes(), kind)) {
-            throw new IllegalStateException(asker.person() + " may not take '" + kind + "'");
+            throw new Calls.Refused(asker.person() + " may not take '" + kind + "'");
         }
         RegisterStanding.Standing now = standing.get();
         if (now == null || !now.steps().contains(kind)) {
-            throw new IllegalStateException("the register does not agree to what '" + kind + "' serves");
+            throw new Calls.Refused("the register does not agree to what '" + kind + "' serves");
         }
         for (String slot : slots.keySet()) {
             if (!step.slots().containsKey(slot)) {
-                throw new IllegalStateException("'" + kind + "' is not asked with '" + slot + "'");
+                throw new Calls.Refused("'" + kind + "' is not asked with '" + slot + "'");
             }
         }
-        Map<String, Object> answered = answerer.answer(asker, slots);
+        Calls.Answer answered = answerer.answered(asker, slots);
         Map<String, Object> carried = new LinkedHashMap<>();
         for (String field : step.live().answers()) {
-            if (answered != null && answered.containsKey(field)) {
-                carried.put(field, answered.get(field));
+            if (answered != null && answered.fields().containsKey(field)) {
+                carried.put(field, answered.fields().get(field));
             }
         }
-        return carried;
+        return new Calls.Answer(carried, answered == null ? null : answered.subject(),
+                answered == null ? null : answered.matched());
     }
 
     private Optional<TenantSpec.Step> live(String kind) {
