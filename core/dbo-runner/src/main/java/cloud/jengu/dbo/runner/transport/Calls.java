@@ -93,7 +93,7 @@ public interface Calls {
     }
 
     /**
-     * The place's trail, told how every call ended (item 039): who asked, what, how it ended and why, and what the
+     * The place's trail, told how every call ended (decision 014): who asked, what, how it ended and why, and what the
      * answer said of whom — never the question's fields or the answer's.
      */
     @FunctionalInterface

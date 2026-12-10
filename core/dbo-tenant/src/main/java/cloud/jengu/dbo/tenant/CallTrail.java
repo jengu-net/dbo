@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * Every call to a place on the place's trail (item 039), answered or refused: an entry recorded as the person who
+ * Every call to a place on the place's trail (decision 014), answered or refused: an entry recorded as the person who
  * asked, saying which kind they asked, in which roles, how it ended and why, how many it matched and whom it was
  * about by the answering system's own reference. The question's fields and the answer's are never on it. Recorded at
  * the place and carried home with the rest of its trail.

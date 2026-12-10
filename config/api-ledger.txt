@@ -5379,6 +5379,7 @@ cloud.jengu.dbo.tenant.TenantRuntimeManager                            awaitingD
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            baseUrl(String):String
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            broughtUpTogether(int):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            calls(String):Optional
+cloud.jengu.dbo.tenant.TenantRuntimeManager                            callsThrough(String,cloud.jengu.dbo.runner.transport.Calls):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            carrying(cloud.jengu.dbo.runner.transport.StreamCarrier):void
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            class
 cloud.jengu.dbo.tenant.TenantRuntimeManager                            close():void

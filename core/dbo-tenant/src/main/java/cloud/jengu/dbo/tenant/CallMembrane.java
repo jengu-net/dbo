@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * What every call passes at a place before anything answers it (item 039): its kind is a step the tenant declares
+ * What every call passes at a place before anything answers it (decision 014): its kind is a step the tenant declares
  * answered live, the person asking may take that step, the register agrees to what the step serves, and the call is
  * asked only through the step's slots, and they have not asked it too often; what comes back is cut to the fields the
  * step declares its answer carries.

@@ -1,4 +1,4 @@
-**Status: Adopted.** Reflected in the `calls` verb on the lane's door, the origin's `PlaceCalls` and the place's `CallLine`; what a call is checked against is [item 039](../arc42-011-risks-and-technical-debt/039-live-calls-to-a-place/README.md)'s to build.
+**Status: Adopted.** Reflected in the `calls` verb on the lane's door, the origin's `PlaceCalls` and the place's `CallLine`, described with what every call is checked against in [calls to a place](../arc42-008-crosscutting/processes-and-work/calls-to-a-place.md).
 
 # A place holds a request open for calls
 

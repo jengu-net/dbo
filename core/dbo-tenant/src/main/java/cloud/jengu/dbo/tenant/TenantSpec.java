@@ -315,7 +315,7 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
     /**
      * @param live what a step answered live carries back, or null for work: a
      *             call a person asks of a place and has answered in the same
-     *             exchange, kept nowhere (item 039)
+     *             exchange, kept nowhere (decision 014)
      */
     public record Step(String code, java.util.Map<String, String> slots,
             java.util.Set<String> writes, cloud.jengu.dbo.core.process.RetryPolicy retry,

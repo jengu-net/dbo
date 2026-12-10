@@ -29,7 +29,7 @@ overturned, the new record says so and the old one's status changes.
 | [011 A pattern language for the store](011-a-pattern-language-for-the-store.md) | Resolved | the patterns |
 | [012 The engine takes no framework](012-the-engine-takes-no-framework.md) | Adopted | building blocks |
 | [013 The store knows workers, not devices](013-the-store-knows-workers-not-devices.md) | Built | participants, and the guide's work chapter |
-| [014 A place holds a request open for calls](014-a-place-holds-a-request-open-for-calls.md) | Adopted | nothing yet: item 039 builds it |
+| [014 A place holds a request open for calls](014-a-place-holds-a-request-open-for-calls.md) | Adopted | the `calls` verb, `PlaceCalls` at the origin and `CallLine` at the place: [calls to a place](../arc42-008-crosscutting/processes-and-work/calls-to-a-place.md) |
 
 ## The numbers a comment may still carry
 

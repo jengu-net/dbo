@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * How often a person may ask a place one kind of call (item 039): {@value #PER_MINUTE} in any minute, every call they
+ * How often a person may ask a place one kind of call (decision 014): {@value #PER_MINUTE} in any minute, every call they
  * ask counted, refused or not, so that probing is held as asking is. Counted in memory at the place: a call keeps
  * nothing, and a restart forgetting the counts lets at most one more minute's calls through.
  */

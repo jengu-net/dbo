@@ -18,7 +18,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every call to a place goes on the place's trail (item 039), as the person who asked, saying what happened and
+ * Every call to a place goes on the place's trail (decision 014), as the person who asked, saying what happened and
  * never what was asked or answered.
  */
 class EveryCallToAPlaceIsOnItsTrailTest {

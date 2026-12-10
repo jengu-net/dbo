@@ -19,7 +19,7 @@ import java.util.Set;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** A person asks a place one kind of call only so often (item 039), every call counted, refused or not. */
+/** A person asks a place one kind of call only so often (decision 014), every call counted, refused or not. */
 class APersonAsksAPlaceOnlySoOftenTest {
 
     /** A clock the test moves. */

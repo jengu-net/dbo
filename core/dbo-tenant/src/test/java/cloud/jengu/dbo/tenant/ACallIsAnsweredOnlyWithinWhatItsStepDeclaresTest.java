@@ -17,7 +17,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * Every call passes the place's membrane before anything answers it (item 039): a step declared answered live, the
+ * Every call passes the place's membrane before anything answers it (decision 014): a step declared answered live, the
  * asker's to take, its purpose agreed, its slots only — and the answer cut to the fields the step declares.
  */
 class ACallIsAnsweredOnlyWithinWhatItsStepDeclaresTest {

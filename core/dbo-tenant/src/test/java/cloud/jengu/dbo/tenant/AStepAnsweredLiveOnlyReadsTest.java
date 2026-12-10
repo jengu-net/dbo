@@ -13,7 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * A call a person asks of a place is a step the tenant declares answered live (item 039): it names what its answer
+ * A call a person asks of a place is a step the tenant declares answered live (decision 014): it names what its answer
  * carries, is asked through its slots, and only reads — a declaration making it write, start, retry, last, be
  * automated or be handed on is refused where it was written.
  */
