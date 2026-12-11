@@ -565,6 +565,11 @@ public enum DboPromises implements Promise {
             + "which token the tenant answered 401 to, so a credential that keeps its token "
             + "drops that one and the lane's next call signs in again, rather than offering "
             + "it until it expires. A token signed in for since is kept."),
+    PROC_A_LANE_READS_AN_ANSWER_FOR_WHAT_IT_IS("A lane reads only the tenant's own answers: "
+            + "an answer that is not JSON — a proxy's or a door's plain text while the tenant "
+            + "restarts — is said as what stood in front of the tenant, with its status and its "
+            + "words, a server error among them as the link down; and text that only begins "
+            + "like JSON is refused, never read as part of a value."),
     PROC_AN_AUTHORITY_OUT_OF_REACH_IS_THE_LINK_DOWN("A worker's credential that cannot "
             + "reach its tenant's authority, or is answered with a server error there, says "
             + "the link is down, as the lane does when the tenant does not answer, so a "

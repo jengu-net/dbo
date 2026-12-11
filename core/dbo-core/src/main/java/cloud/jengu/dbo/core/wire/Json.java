@@ -19,7 +19,7 @@ final class Json {
     private Json() {}
 
     static Object parse(String json) {
-        return new Parser(json, null).parseValue();
+        return new Parser(json, null).whole();
     }
 
     /**
@@ -32,7 +32,7 @@ final class Json {
      * a second copy of every byte, all of which were already in the argument.
      */
     static Object parse(String json, String rawField) {
-        return new Parser(json, rawField).parseValue();
+        return new Parser(json, rawField).whole();
     }
 
     static String str(Object node, String field) {
@@ -131,8 +131,31 @@ final class Json {
             this.rawField = rawField;
         }
 
+        /**
+         * The text as one value and nothing else. Text that only begins like JSON — a proxy's
+         * {@code 404 page not found}, read as far as the number — is refused, never read as
+         * part of a value.
+         */
+        Object whole() {
+            Object value = parseValue();
+            skipWs();
+            if (i < s.length()) {
+                throw notJson("text after the value");
+            }
+            return value;
+        }
+
+        /** Refused as what it is: text that is not JSON, quoted so the reader of the refusal can tell what came. */
+        private IllegalArgumentException notJson(String why) {
+            String quoted = s.length() > 80 ? s.substring(0, 80) + "…" : s;
+            return new IllegalArgumentException("not JSON (" + why + " at " + i + "): " + quoted.strip());
+        }
+
         Object parseValue() {
             skipWs();
+            if (i >= s.length()) {
+                throw notJson("no value");
+            }
             char c = s.charAt(i);
             return switch (c) {
                 case '{' -> parseObject();
@@ -275,7 +298,16 @@ final class Json {
                 case "true" -> Boolean.TRUE;
                 case "false" -> Boolean.FALSE;
                 case "null" -> null;
-                default -> number(literal);
+                default -> {
+                    try {
+                        yield number(literal);
+                    } catch (NumberFormatException notANumber) {
+                        // A word that is no literal — "no available server" begins with one — is
+                        // text that is not JSON, not a number written wrong.
+                        i = start;
+                        throw notJson("not a value");
+                    }
+                }
             };
         }
 
