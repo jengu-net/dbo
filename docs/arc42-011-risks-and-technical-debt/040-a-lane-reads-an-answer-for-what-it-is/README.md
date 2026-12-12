@@ -51,8 +51,10 @@ Critical path: 3.
   counting by hour shows each burst inside one restart. Count by hour before calling a lane dead.
 - **"Not heard" is not the lane.** An origin counts a heartbeat only for the steps that worker has declared, matched
   by the worker's name; a place whose lane works can still read as not heard. One place did, for three days after its
-  own update, and was heard again only when it attached afresh. Not explained; if it recurs, compare the declarations
-  its origin holds for it with the worker name its heartbeats arrive under, and rule out its network first.
+  own update, and was heard again only when it attached afresh. Its site's network was being rebuilt over the same
+  days, a switch replaced and the place's address lease lost, so the network is the likeliest cause. It is not a proven
+  one: the place's records still arrived throughout. If it recurs on a steady network, compare the declarations its
+  origin holds for it with the worker name its heartbeats arrive under.
 - **Sync carrying on hides a dead lane.** Records still arrive, so a place whose work lane fails looks alive to anybody
   judging it by its data.
 
