@@ -756,8 +756,22 @@ public class WireLane implements Lane {
     /** The verb's answer, or the refusal it was met with. */
     private Object post(LaneVerbs verb, Map<String, Object> body) {
         Reply reply = transport.post(verb, RecordWire.write(body));
-        Object envelope = reply.body() == null || reply.body().isEmpty()
-                ? Map.of() : RecordWire.read(reply.body());
+        Object envelope;
+        try {
+            envelope = reply.body() == null || reply.body().isEmpty()
+                    ? Map.of() : RecordWire.read(reply.body());
+        } catch (IllegalArgumentException notTheTenants) {
+            // An answer that is not JSON is not the tenant's: the lane surface answers in JSON,
+            // refusals included. It is what stands in front of the tenant — a proxy with no
+            // server behind it while the tenant restarts, a door still coming up — and is said
+            // as that, by its status and its own words, never as a fault reading it.
+            String said = tenant + ": " + verb.path() + " was answered by something other than "
+                    + "the tenant (" + reply.status() + ") — " + notTheTenants.getMessage();
+            if (reply.status() >= 500 || reply.status() == 200) {
+                throw new cloud.jengu.dbo.core.api.StoreUnreachableException(said);
+            }
+            throw new IllegalStateException(said);
+        }
         if (reply.status() >= 500) {
             // 5xx is the store failing to answer, never a decision about the
             // asker — including the ambiguous ones, which is the point of
