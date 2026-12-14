@@ -282,11 +282,11 @@ final class ElementPayloads implements Payloads<Element> {
             // since a caller reading "Patient.name[0]" can find it and a caller
             // reading "[0]" cannot.
             if (shapeReference == null || shapeReference.isBlank()) {
-                InstanceValidator validator = borrowValidator();
+                Lent lent = borrowValidator();
                 try {
-                    validator.validate(null, messages, document.fhirType(), document);
+                    lent.validator().validate(null, messages, document.fhirType(), document);
                 } finally {
-                    returnValidator(validator);
+                    returnValidator(lent);
                 }
             } else {
                 if (context().fetchResource(org.hl7.fhir.r5.model.StructureDefinition.class,
@@ -299,12 +299,12 @@ final class ElementPayloads implements Payloads<Element> {
                             "the shape '" + shapeReference + "' is not one this face carries, "
                                     + "so nothing was checked against it"));
                 }
-                InstanceValidator validator = borrowValidator();
+                Lent lent = borrowValidator();
                 try {
-                    validator.validate(null, messages, document.fhirType(), document,
+                    lent.validator().validate(null, messages, document.fhirType(), document,
                             shapeReference);
                 } finally {
-                    returnValidator(validator);
+                    returnValidator(lent);
                 }
             }
             List<Issue> issues = new ArrayList<>(unreadable);
@@ -411,12 +411,33 @@ final class ElementPayloads implements Payloads<Element> {
      * fixed heap where a single-tenant Pi never would have shown it.
      */
     private final java.util.concurrent.ConcurrentLinkedQueue<
-            java.lang.ref.SoftReference<InstanceValidator>> lent =
+            java.lang.ref.SoftReference<Lent>> lent =
             new java.util.concurrent.ConcurrentLinkedQueue<>();
     private final java.util.concurrent.atomic.AtomicInteger lentCount =
             new java.util.concurrent.atomic.AtomicInteger();
     private static final int VALIDATOR_CAP = Integer.getInteger(
             "dbo.validator.pool", Runtime.getRuntime().availableProcessors());
+
+    /**
+     * How many writes a pooled validator checks before it is let go.
+     *
+     * <p><b>Not everything the library keeps is reset.</b> Its coding observer
+     * records every coding the validator has seen, each with the node stack it
+     * was seen at — and so with the whole tree of the write it belonged to —
+     * and nothing in the library empties that list: {@code clearInternalState}
+     * does not touch it, {@code finish} only reads it, and it has no setter. A
+     * validator kept for good therefore keeps every write it ever checked. A
+     * store taking a backlog of writes, a few hundred records a minute, grew by
+     * some fifty megabytes a minute and was killed for its memory twelve
+     * minutes in; the retained trees' path to the root ran through
+     * {@code InstanceValidator.codingObserver}. Letting each one go after a
+     * bounded number of checks keeps what it can hold bounded, and still pays
+     * the constructor's cost once in that many writes rather than once in each.
+     */
+    static final int VALIDATOR_USES = Integer.getInteger("dbo.validator.uses", 64);
+
+    /** A pooled validator and how many writes it has checked. */
+    private record Lent(InstanceValidator validator, int uses) {}
 
     /**
      * Borrow a validator, or build one if none is free.
@@ -443,25 +464,32 @@ final class ElementPayloads implements Payloads<Element> {
      * and under load that parse cost MORE than the validation it exists to
      * set up -- 79 samples against 52 in a 30-dump profile of the write path.
      */
-    private InstanceValidator borrowValidator() {
-        java.lang.ref.SoftReference<InstanceValidator> held;
+    private Lent borrowValidator() {
+        java.lang.ref.SoftReference<Lent> held;
         while ((held = lent.poll()) != null) {
             lentCount.decrementAndGet();
-            InstanceValidator pooled = held.get();
+            Lent pooled = held.get();
             if (pooled != null) {
                 return pooled;
             }
             // Collected under pressure; keep draining rather than rebuilding
             // on the first cleared slot.
         }
-        return newValidator();
+        return new Lent(newValidator(), 0);
     }
 
-    private void returnValidator(InstanceValidator validator) {
-        if (lentCount.get() < VALIDATOR_CAP) {
+    private void returnValidator(Lent validator) {
+        int uses = validator.uses() + 1;
+        if (uses < VALIDATOR_USES && lentCount.get() < VALIDATOR_CAP) {
             lentCount.incrementAndGet();
-            lent.offer(new java.lang.ref.SoftReference<>(validator));
+            lent.offer(new java.lang.ref.SoftReference<>(new Lent(validator.validator(), uses)));
         }
+    }
+
+    /** The validators the pool holds now, for a test to look into. */
+    List<InstanceValidator> pooled() {
+        return lent.stream().map(java.lang.ref.SoftReference::get).filter(java.util.Objects::nonNull)
+                .map(Lent::validator).toList();
     }
 
     private InstanceValidator newValidator() {

@@ -3030,6 +3030,10 @@ public enum DboPromises implements Promise {
             + "ask about it — the type, the verdict and the searchable envelope come from "
             + "one read. A payload rewritten on its way into the engine is read as it now "
             + "stands, so what is indexed is what is stored."),
+    VER_CHECKING_WRITES_KEEPS_NONE_OF_THEM(
+            "Checking a write keeps none of it once the write is answered, beyond the "
+            + "last few writes each checker has seen, so the memory checking takes does "
+            + "not grow with how much the store has accepted."),
     VER_BALLOT_RECORDED_PER_VERSION(
             "A stored version records the exact version it was authored under — a "
             + "ballot by its full spelling, never the release it anticipates — so a later "

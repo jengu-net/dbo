@@ -3767,6 +3767,7 @@ cloud.jengu.dbo.promises.DboPromises                                   VER_AN_IM
 cloud.jengu.dbo.promises.DboPromises                                   VER_A_DEFINITION_IS_EXPANDED_WHEN_IT_ARRIVES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_BALLOT_RECORDED_PER_VERSION:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_BALLOT_SERVED_AS_AUTHORED:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   VER_CHECKING_WRITES_KEEPS_NONE_OF_THEM:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_CONCURRENT_VERSIONS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_CONVERSION_RUNS_BOTH_WAYS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   VER_DEFINITIONS_INDEXED_WITHOUT_THE_TOOLCHAIN:cloud.jengu.dbo.promises.DboPromises
