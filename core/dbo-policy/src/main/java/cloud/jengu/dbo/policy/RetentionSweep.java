@@ -332,22 +332,30 @@ public final class RetentionSweep {
         try (Connection c = ds.getConnection()) {
             try (PreparedStatement ps = c.prepareStatement("""
                     SELECT d.id FROM %1$s_data d
-                    JOIN %1$s_held_elsewhere m
-                      ON m.object_id = d.id AND m.version_id = d.version_id
-                    WHERE d.type = ? AND m.marked_at < ? AND d.last_updated < ?
+                    WHERE d.type = ?
+                      AND (EXISTS (SELECT 1 FROM %1$s_held_elsewhere m
+                                   WHERE m.object_id = d.id AND m.version_id = d.version_id
+                                     AND m.marked_at < ?)
+                           -- Declined by the tenant, as it holds its own in its place:
+                           -- held there as surely as a mark says, and never handed again.
+                           OR EXISTS (SELECT 1 FROM %1$s_kept_on_the_place k
+                                      WHERE k.object_id = d.id AND k.version_id = d.version_id
+                                        AND k.declined_at < ?))
+                      AND d.last_updated < ?
                       AND %2$s = ?::text[]
                       AND d.id::text <> ALL(?::text[])
                     LIMIT 500""".formatted(Domains.tables(domain), CLAIMED))) {
                 ps.setString(1, typeName);
                 ps.setTimestamp(2, java.sql.Timestamp.from(now.minus(bound)));
+                ps.setTimestamp(3, java.sql.Timestamp.from(now.minus(bound)));
                 // On a place the floor is kept by the tenant holding the
                 // record, which is bound by the same declaration; anywhere
                 // else keepAtLeast holds against this as against everything.
-                ps.setTimestamp(3, java.sql.Timestamp.from(held.keepAtLeast() == null
+                ps.setTimestamp(4, java.sql.Timestamp.from(held.keepAtLeast() == null
                         || atAPlace ? now : now.minus(held.keepAtLeast())));
-                ps.setArray(4, c.createArrayOf("text", ruled.toArray()));
-                ps.setArray(5, c.createArrayOf("text", claimed.toArray()));
-                ps.setArray(6, c.createArrayOf("text", neededOf(typeName)));
+                ps.setArray(5, c.createArrayOf("text", ruled.toArray()));
+                ps.setArray(6, c.createArrayOf("text", claimed.toArray()));
+                ps.setArray(7, c.createArrayOf("text", neededOf(typeName)));
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         released.add(rs.getString(1));

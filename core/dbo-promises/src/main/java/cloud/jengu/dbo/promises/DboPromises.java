@@ -1587,6 +1587,11 @@ public enum DboPromises implements Promise {
             + "them so goes home once: the place hands again what its tenant's trail says it "
             + "kept on the place, and the tenant takes those it now would. The place keeps how "
             + "far it has handed them, so a restart neither hands them again nor starts over."),
+    SYNC_A_PLACE_LETS_GO_OF_WHAT_ITS_TENANT_DECLINED(
+            "What a tenant declined of a place's records, holding its own in their place, is not "
+            + "said to wait on the tenant: the place says it apart from what it holds alone, and "
+            + "retention lets it go as held there, once its type's time held elsewhere has passed "
+            + "and no open work names it."),
     SYNC_A_PLACE_HEARS_WHAT_ITS_TENANT_DID_NOT_TAKE(
             "A tenant's answer to what a place handed says each record it kept on the place, "
             + "and the record of its own it holds instead. The place notes them beside its "

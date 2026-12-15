@@ -45,14 +45,26 @@ public interface PlaceHoldings {
      *                         null when it has not since the node started
      * @param nextSweep        when it next sweeps, or null on a node that sweeps only
      *                         when asked
+     * @param declined         what its tenant declined, as it holds its own in their
+     *                         place: not waiting on the tenant, so not in {@code alone},
+     *                         and let go by retention as held there
      */
     record Holdings(Part alone, Map<String, Part> aloneByType, Part elsewhere,
             Map<String, Part> elsewhereByType, long unbounded, Instant lastSwept,
-            Instant nextSweep) {
+            Instant nextSweep, Part declined) {
 
         public Holdings {
             aloneByType = Map.copyOf(aloneByType);
             elsewhereByType = Map.copyOf(elsewhereByType);
+            declined = declined == null ? new Part(0, 0, null, null) : declined;
+        }
+
+        /** Without what the tenant declined, as readings before it was said apart. */
+        public Holdings(Part alone, Map<String, Part> aloneByType, Part elsewhere,
+                Map<String, Part> elsewhereByType, long unbounded, Instant lastSwept,
+                Instant nextSweep) {
+            this(alone, aloneByType, elsewhere, elsewhereByType, unbounded, lastSwept, nextSweep,
+                    null);
         }
     }
 

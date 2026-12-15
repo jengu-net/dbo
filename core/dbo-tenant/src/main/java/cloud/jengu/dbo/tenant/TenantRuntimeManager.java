@@ -2510,7 +2510,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
                 : java.time.Instant.ofEpochMilli(lastSweepMillis).plus(RETENTION_EVERY);
         return new cloud.jengu.dbo.tenant.api.PlaceHoldings.Holdings(part(held.aloneInTotal()),
                 alone, part(held.elsewhereInTotal()), elsewhere, held.unbounded(),
-                lastSwept.get(code), next);
+                lastSwept.get(code), next, part(held.declinedInTotal()));
     }
 
     private static cloud.jengu.dbo.tenant.api.PlaceHoldings.Part part(

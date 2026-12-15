@@ -28,12 +28,15 @@ import java.util.TreeMap;
  *
  * @param alone      by type, the versions of the bounded types no mark covers
  *                   and that came from nowhere else, as {@link HeldHereAlone} counts
- *                   them; {@code goesFrom} is null, as nothing says when they go
+ *                   them; {@code goesFrom} is null, as nothing says when they go. Not what
+ *                   the tenant declined, which waits on nothing
  * @param elsewhere  by type, the versions a mark covers that are held here still
  * @param unbounded  how many versions this node holds that no declaration bounds
+ * @param declined   by type, the versions the tenant declined as it holds its own in
+ *                   their place: kept on the place until retention lets them go as held there
  */
 public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
-        long unbounded) {
+        long unbounded, Map<String, Part> declined) {
 
     /**
      * One part of what is held.
@@ -60,6 +63,17 @@ public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
     public HeldAtAPlace {
         alone = Map.copyOf(alone);
         elsewhere = Map.copyOf(elsewhere);
+        declined = declined == null ? Map.of() : Map.copyOf(declined);
+    }
+
+    /** Without what the tenant declined, as callers before it was said apart read it. */
+    public HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere, long unbounded) {
+        this(alone, elsewhere, unbounded, Map.of());
+    }
+
+    /** What the tenant declined of the place's records, all types together. */
+    public Part declinedInTotal() {
+        return declined.values().stream().reduce(Part.NONE, Part::plus);
     }
 
     /** What the place holds alone, all types together. */
@@ -84,6 +98,7 @@ public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
             List<String> alongside, Map<String, Duration> heldElsewhere) {
         Map<String, Part> alone = new TreeMap<>();
         Map<String, Part> elsewhere = new TreeMap<>();
+        Map<String, Part> declined = new TreeMap<>();
         long unbounded = 0;
         try (Connection c = dataSource.getConnection()) {
             try (PreparedStatement ps = c.prepareStatement("""
@@ -94,9 +109,12 @@ public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
                            EXISTS (SELECT 1 FROM %2$s_sync_origin o WHERE o.object_id = h.id)
                              AS copied,
                            count(*), coalesce(sum(pg_column_size(h.payload)), 0),
-                           min(h.last_updated)
+                           min(h.last_updated),
+                           EXISTS (SELECT 1 FROM %2$s_kept_on_the_place k
+                                   WHERE k.object_id = h.id AND k.version_id >= h.version_id)
+                             AS declined
                     FROM %1$s_history h
-                    GROUP BY 1, 2, 3""".formatted(Domains.historyTables(domain),
+                    GROUP BY 1, 2, 3, 7""".formatted(Domains.historyTables(domain),
                     Domains.tables(domain)));
                  ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
@@ -115,6 +133,10 @@ public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
                     }
                     if (marked) {
                         elsewhere.merge(type, part, Part::plus);
+                    } else if (rs.getBoolean(7)) {
+                        // Not waiting on its tenant: the tenant answered, keeping
+                        // its own in its place, and retention lets it go as held.
+                        declined.merge(type, part, Part::plus);
                     } else if (isBounded) {
                         alone.merge(type, part, Part::plus);
                     }
@@ -150,7 +172,7 @@ public record HeldAtAPlace(Map<String, Part> alone, Map<String, Part> elsewhere,
             throw new IllegalStateException("could not read what " + domain
                     + " holds at this place", e);
         }
-        return new HeldAtAPlace(alone, elsewhere, unbounded);
+        return new HeldAtAPlace(alone, elsewhere, unbounded, declined);
     }
 
     private static Instant earliest(Instant one, Instant other) {

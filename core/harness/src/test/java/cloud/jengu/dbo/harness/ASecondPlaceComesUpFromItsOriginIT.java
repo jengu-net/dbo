@@ -105,7 +105,7 @@ class ASecondPlaceComesUpFromItsOriginIT {
                               "types":["StructureDefinition","SearchParameter","ValueSet","CodeSystem"]},
                              {"name":"%s","types":["Organization","CodeSystem"]}],
              "steps":[{"code":"%s","slots":{"specimen":"Observation"},
-                       "writes":["Observation","Device","Basic","Specimen","Media"]},
+                       "writes":["Observation","Device","Basic","Specimen","Media","Group"]},
                       {"code":"jaam.lab.order","slots":{"order":"Reference(Observation)"},
                        "lasts":true},
                       {"code":"jaam.lab.decide","slots":{"result":"Reference(Media)"},
@@ -128,6 +128,8 @@ class ASecondPlaceComesUpFromItsOriginIT {
                "handling":"operational"},
               {"name":"Device","identity":"identifier","systems":["%s"],
                "handling":"operational"},
+              {"name":"Group","identity":"identifier","systems":["urn:dbo-test:panel"],
+               "handling":"operational"},
               {"name":"Basic","identity":"internal","handling":"projected-config"},
               {"name":"Specimen","identity":"internal","handling":"operational"},
               {"name":"Media","identity":"internal","handling":"operational"},
@@ -135,7 +137,8 @@ class ASecondPlaceComesUpFromItsOriginIT {
               {"name":"PractitionerRole","identity":"internal","handling":"operational"}],
              "retention":{"perType":{"Specimen":{"removeAfter":"PT2S"},
                                      "Media":{"keepAtLeast":"P10Y",
-                                              "removeAfterHeldElsewhere":"PT5S"}}}}"""
+                                              "removeAfterHeldElsewhere":"PT5S"},
+                                     "Group":{"removeAfterHeldElsewhere":"PT5S"}}}}"""
             .formatted(CLINIC, ROOT, COUNTY, "jaam.lab.record", BENCHES, ANALYSERS);
 
     /**
@@ -1656,6 +1659,44 @@ class ASecondPlaceComesUpFromItsOriginIT {
         assertTrue(site.workKeptAtPlaces().getOrDefault(CLINIC, "").contains("Device"),
                 "the node's account does not say the tenant declined the place's records: "
                         + site.workKeptAtPlaces());
+    }
+
+    @Test
+    @Order(35)
+    @DisplayName("what the tenant declined of a place's records, holding its own in their place, "
+            + "is not said to wait on the tenant: the place says it apart and lets it go as held "
+            + "there, once its type's time held elsewhere has passed")
+    @Proving(DboPromises.SYNC_A_PLACE_LETS_GO_OF_WHAT_ITS_TENANT_DECLINED)
+    void whatTheTenantDeclinedIsSaidApartAndLetGo() throws Exception {
+        site.readsItsOriginThrough(CLINIC, connected());
+        site.syncRound();
+        String panel = """
+                {"resourceType":"Group","type":"device","actual":true,
+                 "identifier":[{"system":"urn:dbo-test:panel","value":"panel-declined"}],
+                 "name":"%s"}""";
+        assertEquals(201, post(cloud, CLINIC, "Group", panel.formatted("as the clinic keeps it")));
+        long aloneBefore = site.placeHoldings(CLINIC).orElseThrow().now().alone().versions();
+        performedOnTheSite("keeps-another-panel", Outcome.Write.upsert(
+                "Group?identifier=urn:dbo-test:panel|panel-declined",
+                panel.formatted("as the site keeps it")));
+        site.syncRound();
+
+        cloud.jengu.dbo.tenant.api.PlaceHoldings.Holdings now =
+                site.placeHoldings(CLINIC).orElseThrow().now();
+        assertTrue(now.declined().versions() >= 1,
+                "the place does not say what its tenant declined: " + now);
+        assertTrue(now.aloneByType().get("Group") == null,
+                "what the tenant declined is said to wait on it: " + now.aloneByType());
+        assertEquals(aloneBefore, now.alone().versions(),
+                "what the place holds alone grew by what its tenant declined: " + now);
+
+        Thread.sleep(5_100);
+        site.retentionRound(CLINIC);
+        assertEquals(0, found(site, "Group?identifier=urn:dbo-test:panel|panel-declined"),
+                "the place kept for good what its tenant declined, past its type's time");
+        assertTrue(site.placeHoldings(CLINIC).orElseThrow().now().declined().versions()
+                        < now.declined().versions(),
+                "what retention let go of is still said to be declined");
     }
 
     /** The step a person at the tenant starts over what the site recorded, and the site performs. */
