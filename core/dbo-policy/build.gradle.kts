@@ -12,7 +12,14 @@ dependencies {
     api(project(":core:dbo-rest"))
     // the retention sweep IS a sweep run
     api(project(":core:dbo-work"))
+
+    // A test source set for what can be decided without a database: what a trail entry says.
+    testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testImplementation(project(":core:dbo-promises"))
 }
+
+tasks.test { useJUnitPlatform() }
 
 tasks.jar {
     bundle {

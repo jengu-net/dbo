@@ -142,24 +142,26 @@ public final class AuditModel {
     public static byte[] entry(String actor, String interaction, String targetType,
             String targetId, String outcome, String rule, String code,
             java.util.Map<String, String> detail, byte[] contributed, String forwarded) {
-        StringBuilder sb = new StringBuilder("{\"actor\":\"").append(actor)
-                .append("\",\"interaction\":\"").append(interaction).append("\"")
-                .append(",\"targetType\":\"").append(targetType).append("\"");
+        // Every value written as a JSON string, escaped: a value may say anything — a reason quoting a setting's
+        // name, a path with a backslash — and an entry it broke would leave the act it records unrecorded.
+        StringBuilder sb = new StringBuilder("{\"actor\":").append(quoted(actor))
+                .append(",\"interaction\":").append(quoted(interaction))
+                .append(",\"targetType\":").append(quoted(targetType));
         if (targetId != null) {
-            sb.append(",\"targetId\":\"").append(targetId).append("\"");
+            sb.append(",\"targetId\":").append(quoted(targetId));
         }
         if (code != null) {
-            sb.append(",\"code\":\"").append(code).append("\"");
+            sb.append(",\"code\":").append(quoted(code));
         }
         String run = cloud.jengu.dbo.core.api.Caller.run();
         if (run != null) {
             // what this interaction was part of, so a run's own account and the
             // trail of what it did are one join (REQ-DBO-PROC-TRACE-JOIN)
-            sb.append(",\"run\":\"").append(run).append("\"");
+            sb.append(",\"run\":").append(quoted(run));
         }
         String onBehalfOf = cloud.jengu.dbo.core.api.Caller.onBehalfOf();
         if (onBehalfOf != null) {
-            sb.append(",\"onBehalfOf\":\"").append(onBehalfOf).append("\"");
+            sb.append(",\"onBehalfOf\":").append(quoted(onBehalfOf));
         }
         // What the caller said they needed an identity for. Recorded because
         // the purpose is the only part of a disclosure that outlives the
@@ -167,26 +169,23 @@ public final class AuditModel {
         // somebody asks a year later.
         String purpose = cloud.jengu.dbo.core.api.Disclosure.purpose();
         if (purpose != null) {
-            sb.append(",\"purpose\":\"").append(purpose).append("\"");
+            sb.append(",\"purpose\":").append(quoted(purpose));
         }
         // What was matched on, as a fingerprint. Taken rather than read, so it
-        // lands on the entry for the search that produced it and on no other
-        //.
+        // lands on the entry for the search that produced it and on no other.
         String matched = cloud.jengu.dbo.core.api.Disclosure.takeMatched();
         if (matched != null) {
-            sb.append(",\"matched\":\"").append(matched).append("\"");
+            sb.append(",\"matched\":").append(quoted(matched));
         }
-        sb.append(",\"outcome\":\"").append(outcome).append("\"");
+        sb.append(",\"outcome\":").append(quoted(outcome));
         if (rule != null) {
-            sb.append(",\"rule\":\"").append(rule).append("\"");
+            sb.append(",\"rule\":").append(quoted(rule));
         }
         if (forwarded != null && !forwarded.isBlank()) {
-            sb.append(",\"forwarded\":\"").append(forwarded).append('"');
+            sb.append(",\"forwarded\":").append(quoted(forwarded));
         }
         if (contributed != null && contributed.length > 0) {
-            sb.append(",\"contributed\":\"")
-                    .append(java.util.Base64.getEncoder().encodeToString(contributed))
-                    .append('"');
+            sb.append(",\"contributed\":").append(quoted(java.util.Base64.getEncoder().encodeToString(contributed)));
         }
         if (!detail.isEmpty()) {
             sb.append(",\"detail\":{");
@@ -196,11 +195,37 @@ public final class AuditModel {
                     sb.append(',');
                 }
                 first = false;
-                sb.append("\"").append(e.getKey()).append("\":\"").append(e.getValue()).append("\"");
+                sb.append(quoted(e.getKey())).append(':').append(quoted(e.getValue()));
             }
             sb.append('}');
         }
-        return sb.append(",\"at\":\"").append(java.time.Instant.now()).append("\"}")
+        return sb.append(",\"at\":").append(quoted(java.time.Instant.now().toString())).append('}')
                 .toString().getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** A value as a JSON string: quoted, its quotes, backslashes and control characters escaped. */
+    static String quoted(String value) {
+        if (value == null) {
+            return "null";
+        }
+        StringBuilder out = new StringBuilder(value.length() + 2).append('"');
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '"' -> out.append("\\\"");
+                case '\\' -> out.append("\\\\");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '\t' -> out.append("\\t");
+                default -> {
+                    if (c < 0x20) {
+                        out.append(String.format("\\u%04x", (int) c));
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.append('"').toString();
     }
 }

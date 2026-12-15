@@ -2559,6 +2559,10 @@ public enum DboPromises implements Promise {
             + "actor and time from the validated token and its own clock, overriding "
             + "caller claims — the trail can be enriched, never impersonated or "
             + "backdated."),
+    POL_AN_ENTRY_KEEPS_WHAT_IT_IS_TOLD_AS_IT_WAS_SAID(
+            "A trail entry keeps every value it is told as it was said — quotes, backslashes, line breaks and "
+            + "all: what an act's reason or detail says never breaks the entry recording it, so no act goes "
+            + "unrecorded, or unanswered, for what it said."),
     POL_TRAVEL_AND_ACCESS_ARE_DIFFERENT_ENTRIES(
             "One trail; the target says what an entry is about. A hop that carried work "
             + "leaves a travel entry about the task. A participant that opened a payload "
