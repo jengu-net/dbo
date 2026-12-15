@@ -26,7 +26,7 @@ core:dbo-fleet               core:dbo-core core:dbo-runner
 core:dbo-maintenance         core:dbo-core
 core:dbo-operator            core:dbo-tenant core:dbo-tenant-k8s
 core:dbo-pdi                 core:dbo-core core:dbo-promises
-core:dbo-policy              core:dbo-core core:dbo-promises core:dbo-rest core:dbo-work
+core:dbo-policy              core:dbo-core core:dbo-rest core:dbo-work
 core:dbo-postgres            core:dbo-core
 core:dbo-rest                core:dbo-core core:dbo-fhir-common
 core:dbo-runner              core:dbo-core core:dbo-promises core:dbo-telemetry core:dbo-work
