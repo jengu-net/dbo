@@ -139,6 +139,23 @@ public sealed interface Outcome {
             all.add(new Part(step, inputs, key, addressee));
             return new Done(tally, writes, all, said);
         }
+
+        /**
+         * The same result, also opening lasting work of {@code step} as a part
+         * of this one, held from the start by {@code owner} — who the work is
+         * for, named by reference as a Task's owner names them. A step not
+         * declared to last is refused one: its work is held by whoever takes
+         * it.
+         *
+         * @param owner {@code Type/<id>} or {@code Type?identifier=<system>|<value>}
+         */
+        public Done startingHeldBy(String step,
+                Map<String, cloud.jengu.dbo.work.RunInitiator.Slot> inputs, String key,
+                String owner) {
+            List<Part> all = new ArrayList<>(parts);
+            all.add(new Part(step, inputs, key, null, null, owner));
+            return new Done(tally, writes, all, said);
+        }
     }
 
     /**
@@ -164,12 +181,21 @@ public sealed interface Outcome {
      * @param crossingTo the tenant the part goes to, through their zone, on an
      *                   exchange the zone declares — or null for a part that
      *                   stays here
+     * @param owner     who holds lasting work from the start, by reference,
+     *                  or null for work nobody holds until it is taken
      */
     record Part(String step, Map<String, cloud.jengu.dbo.work.RunInitiator.Slot> inputs,
-            String key, cloud.jengu.dbo.work.Run.Addressee addressee, String crossingTo) {
+            String key, cloud.jengu.dbo.work.Run.Addressee addressee, String crossingTo,
+            String owner) {
 
         public Part {
             inputs = inputs == null ? Map.of() : Map.copyOf(inputs);
+        }
+
+        /** A part nobody holds until it is taken. */
+        public Part(String step, Map<String, cloud.jengu.dbo.work.RunInitiator.Slot> inputs,
+                String key, cloud.jengu.dbo.work.Run.Addressee addressee, String crossingTo) {
+            this(step, inputs, key, addressee, crossingTo, null);
         }
 
         /** A part that stays here. */

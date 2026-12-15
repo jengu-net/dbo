@@ -1629,7 +1629,7 @@ final class StepSurface implements HttpHandler {
                 named.forEach((slot, value) -> inputs.put(String.valueOf(slot), slotOf(value)));
             }
             parts.add(new cloud.jengu.dbo.runner.Outcome.Part(Json.str(entry, "step"), inputs,
-                    Json.strOpt(entry, "key"), null));
+                    Json.strOpt(entry, "key"), null, null, Json.strOpt(entry, "owner")));
         }
         return parts;
     }

@@ -113,7 +113,7 @@ final class RunResults implements Lane.Results {
         return door;
     }
 
-    /** The step door's body for one part: its inputs, its key, who it is for, whose part. */
+    /** The step door's body for one part: its inputs, its key, who it is for, who holds it, whose part. */
     private static Object body(Run run, Outcome.Part part, int at) {
         StringBuilder named = new StringBuilder();
         part.inputs().forEach((slot, filled) -> named.append(named.isEmpty() ? "" : ",")
@@ -123,6 +123,8 @@ final class RunResults implements Lane.Results {
         return Json.parse("{\"inputs\":{" + named + "},\"scope\":"
                 + cloud.jengu.dbo.work.RunInitiator.quoted(key)
                 + cloud.jengu.dbo.work.RunInitiator.addressed(part.addressee())
+                + (part.owner() == null ? "" : ",\"owner\":"
+                        + cloud.jengu.dbo.work.RunInitiator.quoted(part.owner()))
                 + cloud.jengu.dbo.work.RunInitiator.partOf(run.key())
                 + cloud.jengu.dbo.work.RunInitiator.crossing(part.crossingTo()) + "}");
     }

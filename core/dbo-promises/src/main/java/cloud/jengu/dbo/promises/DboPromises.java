@@ -1424,6 +1424,15 @@ public enum DboPromises implements Promise {
             + "of it is about. Work found again keeps the holder it was opened with, and its "
             + "Task names that holder as its owner."),
 
+    PROC_A_RESULT_OPENS_WORK_THAT_LASTS_HELD_BY_WHO_IT_NAMES(
+            "A step's result opens work that lasts as a part of its run, held from the start by "
+            + "who the result names — by its record or by the identifier it is known by — as "
+            + "the step door opens it: its Task names that holder as its owner and the run "
+            + "that opened it as what it is part of, and the work is found by who holds it. "
+            + "Opened again for the same request, it is the same work, keeping its holder. A "
+            + "result naming a holder for work that does not last, or a holder named by "
+            + "neither, is refused whole."),
+
     PROC_A_PERSON_OF_THE_PROVIDER_TAKES_WORK_HANDED_TO_IT(
             "A person signed in at the service provider takes work a tenant handed the "
             + "provider with that token, holding no credential of the tenant's: the token is "

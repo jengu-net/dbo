@@ -3481,6 +3481,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RE
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_REFUSED_RESULT_ENDS_THE_RUN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESTARTED_NODE_WAITS_OUT_NO_DOOR_IT_LEFT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESULT_IS_WRITTEN_BY_THE_TENANT:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESULT_OPENS_WORK_THAT_LASTS_HELD_BY_WHO_IT_NAMES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ROUTED_TREE_TRAVELS_AS_A_LANE_VERB:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ROW_AGREED_BY_TERMS_SAYS_SO:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RUNNER_ASKS_ONCE_IT_HOLDS_ITS_STEPS:cloud.jengu.dbo.promises.DboPromises
@@ -4029,6 +4030,7 @@ cloud.jengu.dbo.runner.Outcome.Done                                    said():cl
 cloud.jengu.dbo.runner.Outcome.Done                                    starting(String,Map,String):cloud.jengu.dbo.runner.Outcome.Done
 cloud.jengu.dbo.runner.Outcome.Done                                    starting(String,Map,String,cloud.jengu.dbo.work.Run.Addressee):cloud.jengu.dbo.runner.Outcome.Done
 cloud.jengu.dbo.runner.Outcome.Done                                    startingAcross(String,Map,String,String):cloud.jengu.dbo.runner.Outcome.Done
+cloud.jengu.dbo.runner.Outcome.Done                                    startingHeldBy(String,Map,String,String):cloud.jengu.dbo.runner.Outcome.Done
 cloud.jengu.dbo.runner.Outcome.Done                                    tally():Map
 cloud.jengu.dbo.runner.Outcome.Done                                    toString():String
 cloud.jengu.dbo.runner.Outcome.Done                                    writes():List
@@ -4053,6 +4055,8 @@ cloud.jengu.dbo.runner.Outcome.Part                                    inputs():
 cloud.jengu.dbo.runner.Outcome.Part                                    key():String
 cloud.jengu.dbo.runner.Outcome.Part                                    new(String,Map,String,cloud.jengu.dbo.work.Run.Addressee)
 cloud.jengu.dbo.runner.Outcome.Part                                    new(String,Map,String,cloud.jengu.dbo.work.Run.Addressee,String)
+cloud.jengu.dbo.runner.Outcome.Part                                    new(String,Map,String,cloud.jengu.dbo.work.Run.Addressee,String,String)
+cloud.jengu.dbo.runner.Outcome.Part                                    owner():String
 cloud.jengu.dbo.runner.Outcome.Part                                    record
 cloud.jengu.dbo.runner.Outcome.Part                                    step():String
 cloud.jengu.dbo.runner.Outcome.Part                                    toString():String

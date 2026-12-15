@@ -619,6 +619,67 @@ class ATickStartsOneRunOnEveryNodeIT {
     }
 
     @Test
+    @Order(14)
+    @DisplayName("a result opens work that lasts as its part, held from the start by who it "
+            + "names: its Task names the holder as owner and the run as what it is part of; "
+            + "opened again for the same request it keeps its holder; a holder named for work "
+            + "that does not last is refused with the whole result")
+    @Proving(DboPromises.PROC_A_RESULT_OPENS_WORK_THAT_LASTS_HELD_BY_WHO_IT_NAMES)
+    void aResultOpensWorkThatLastsHeldByWhoItNames() throws Exception {
+        String about = "Communication/" + write("{\"resourceType\":\"Communication\","
+                + "\"status\":\"preparation\"}");
+        String order = order();
+        String ward = java.util.UUID.randomUUID().toString();
+        String holder = "Organization?identifier=urn:dbo-test:ward|" + ward;
+        String other = "Organization?identifier=urn:dbo-test:ward|" + java.util.UUID.randomUUID();
+        cloud.jengu.dbo.runner.Lane lane = performing();
+
+        cloud.jengu.dbo.work.Run ended = commit(lane, about, cloud.jengu.dbo.runner.Outcome
+                .done(Map.of()).startingHeldBy(RAISE, Map.of("order",
+                        cloud.jengu.dbo.work.RunInitiator.Slot.reference(order)), null, holder));
+        assertEquals(null, ended.refused(), "the result was refused: " + ended);
+
+        cloud.jengu.dbo.work.Run work = runOf(RAISE + "/" + order);
+        assertEquals(holder, work.owner(), "the work opened by the result is not held by who it named");
+        assertTrue(work.lasting(), work.toString());
+        String fulfilment = task(work.id());
+        assertTrue(fulfilment.contains("\"owner\":{\"type\":\"Organization\",\"identifier\":{"
+                + "\"system\":\"urn:dbo-test:ward\",\"value\":\"" + ward + "\"}}"), fulfilment);
+        assertTrue(fulfilment.contains("\"partOf\":[{\"reference\":\"Task/" + ended.id() + "\""),
+                fulfilment);
+        try (var asked = cloud.jengu.dbo.asking.Asking.at(north.runtime(WARD).orElseThrow()
+                .engine()).work().ownedBy(holder).page(10, null).runs().stream()) {
+            assertEquals(List.of(work.id()), asked.map(cloud.jengu.dbo.asking.Ongoing::id).toList(),
+                    "the holder's work is not the one the result opened");
+        }
+
+        // Opened again for the same request, naming another holder: the same work, as it was.
+        commit(lane, about, cloud.jengu.dbo.runner.Outcome.done(Map.of()).startingHeldBy(RAISE,
+                Map.of("order", cloud.jengu.dbo.work.RunInitiator.Slot.reference(order)), null, other));
+        assertEquals(work.id(), runOf(RAISE + "/" + order).id(), "the request's work was opened twice");
+        assertEquals(holder, runOf(RAISE + "/" + order).owner(), "work opened again took another holder");
+
+        // A holder named for work that does not last: the result is refused whole.
+        cloud.jengu.dbo.work.Run refusedRun = commit(lane, about, cloud.jengu.dbo.runner.Outcome
+                .done(Map.of()).startingHeldBy(READ, Map.of("message",
+                        cloud.jengu.dbo.work.RunInitiator.Slot.reference(about)), null, holder));
+        assertTrue(refusedRun.refused() != null && refusedRun.refused().contains("owner"),
+                "a holder named for work that does not last was not refused: " + refusedRun);
+        assertEquals(List.of(), partsOf(refusedRun.id()), "a refused result started a part");
+    }
+
+    /** A run of the ward's writing step, claimed and given this result. */
+    private cloud.jengu.dbo.work.Run commit(cloud.jengu.dbo.runner.Lane lane, String about,
+            cloud.jengu.dbo.runner.Outcome.Done result) throws Exception {
+        var writing = north.runInitiator().starting(WARD, WRITE, Map.of("about",
+                cloud.jengu.dbo.work.RunInitiator.Slot.reference(about)),
+                "opens-" + java.util.UUID.randomUUID());
+        assertEquals(201, writing.status(), writing.body());
+        return lane.committed(lane.claim(runOf(writing.key()), java.time.Duration.ofMinutes(5))
+                .orElseThrow(), null, List.of(), result.parts());
+    }
+
+    @Test
     @Order(15)
     @DisplayName("work an application raises for a person acting in a role is theirs only where "
             + "the role performs the step: a porter whose role grants the ward's orders raises "
