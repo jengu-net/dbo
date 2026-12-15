@@ -166,10 +166,32 @@ public interface Questions {
         /** Since when. */
         Trail since(Instant when);
 
+        /**
+         * The newest entry first: a trail is read from now backwards, and a page of the newest is the first
+         * thing anybody looking at one asks for.
+         */
+        Trail newestFirst();
+
+        /** One page of the answer, from where the cursor left off. */
+        Entries page(int size, String cursor);
+
         /** The answer, walked as it is produced. Close it. */
         Stream<StoredObject> stream();
 
         /** How many, without fetching them. */
         long count();
+    }
+
+    /**
+     * A page of a trail.
+     *
+     * @param entries the entries, in the order asked
+     * @param next    the cursor for the next page, or null where this was the last
+     */
+    record Entries(java.util.List<StoredObject> entries, String next) {
+
+        public Entries {
+            entries = java.util.List.copyOf(entries);
+        }
     }
 }

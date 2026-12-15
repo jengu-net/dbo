@@ -35,7 +35,9 @@ cloud.jengu.dbo.asking.Asking.Trail                                    at(String
 cloud.jengu.dbo.asking.Asking.Trail                                    by(String):cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    class
 cloud.jengu.dbo.asking.Asking.Trail                                    count():long
+cloud.jengu.dbo.asking.Asking.Trail                                    newestFirst():cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    of(String):cloud.jengu.dbo.asking.Asking.Trail
+cloud.jengu.dbo.asking.Asking.Trail                                    page(int,String):cloud.jengu.dbo.asking.Questions.Entries
 cloud.jengu.dbo.asking.Asking.Trail                                    since(Instant):cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    stream():Stream
 cloud.jengu.dbo.asking.Asking.Trail                                    underRun(String):cloud.jengu.dbo.asking.Asking.Trail
@@ -85,6 +87,13 @@ cloud.jengu.dbo.asking.Questions                                       records(S
 cloud.jengu.dbo.asking.Questions                                       trail():cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions                                       watching(cloud.jengu.dbo.asking.Watching):cloud.jengu.dbo.asking.Questions
 cloud.jengu.dbo.asking.Questions                                       work():cloud.jengu.dbo.asking.Questions.Work
+cloud.jengu.dbo.asking.Questions.Entries                               entries():List
+cloud.jengu.dbo.asking.Questions.Entries                               equals(Object):boolean
+cloud.jengu.dbo.asking.Questions.Entries                               hashCode():int
+cloud.jengu.dbo.asking.Questions.Entries                               new(List,String)
+cloud.jengu.dbo.asking.Questions.Entries                               next():String
+cloud.jengu.dbo.asking.Questions.Entries                               record
+cloud.jengu.dbo.asking.Questions.Entries                               toString():String
 cloud.jengu.dbo.asking.Questions.Page                                  equals(Object):boolean
 cloud.jengu.dbo.asking.Questions.Page                                  hashCode():int
 cloud.jengu.dbo.asking.Questions.Page                                  new(List,String)
@@ -106,7 +115,9 @@ cloud.jengu.dbo.asking.Questions.Trail                                 at(String
 cloud.jengu.dbo.asking.Questions.Trail                                 by(String):cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 count():long
 cloud.jengu.dbo.asking.Questions.Trail                                 interface
+cloud.jengu.dbo.asking.Questions.Trail                                 newestFirst():cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 of(String):cloud.jengu.dbo.asking.Questions.Trail
+cloud.jengu.dbo.asking.Questions.Trail                                 page(int,String):cloud.jengu.dbo.asking.Questions.Entries
 cloud.jengu.dbo.asking.Questions.Trail                                 since(Instant):cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 stream():Stream
 cloud.jengu.dbo.asking.Questions.Trail                                 underRun(String):cloud.jengu.dbo.asking.Questions.Trail
@@ -3407,6 +3418,7 @@ cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT
 cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT_UNCONDITIONALLY_APPEND_ONLY:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_REMOVAL_NAMES_ITS_PROFILE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_RUNS_TRAIL_IS_CHAINED_FROM_THE_TASK:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   POL_A_TRAIL_IS_READ_NEWEST_FIRST_A_PAGE_AT_A_TIME:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_COLLECTING_IS_A_READING:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_CONTENT_IS_OF_A_DECLARED_KIND:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_CONTENT_IS_READ_FOR_A_PURPOSE:cloud.jengu.dbo.promises.DboPromises

@@ -528,6 +528,21 @@ public final class Asking implements Questions {
                     criteria.lastUpdated(Criteria.RangeOp.GE, when));
         }
 
+        /** The newest entry first. */
+        public Trail newestFirst() {
+            return also("newestFirst", criteria -> criteria.sortByLastUpdated(false));
+        }
+
+        /** One page, from where the cursor left off. */
+        public Questions.Entries page(int size, String cursor) {
+            long began = System.nanoTime();
+            cloud.jengu.dbo.core.api.feed.FeedChunk<cloud.jengu.dbo.core.api.StoredObject> chunk =
+                    store.page(asked().limit(size), cursor);
+            watching.asked(new Watching.Asked("trail.page", named, chunk.items().size(),
+                    java.time.Duration.ofNanos(System.nanoTime() - began)));
+            return new Questions.Entries(chunk.items(), chunk.drained() ? null : chunk.nextCursor());
+        }
+
         /** The answer, walked as it is produced. Close it. */
         public Stream<cloud.jengu.dbo.core.api.StoredObject> stream() {
             long began = System.nanoTime();

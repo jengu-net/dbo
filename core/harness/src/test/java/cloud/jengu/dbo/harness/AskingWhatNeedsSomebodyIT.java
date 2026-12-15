@@ -209,4 +209,40 @@ class AskingWhatNeedsSomebodyIT {
         assertEquals(3, asking.work().correlated(CASE).count(),
                 "a run filed under another correlation was counted here");
     }
+
+    @Test
+    @DisplayName("a trail is read newest first, a page at a time, each page saying where the next begins")
+    @Proving(DboPromises.POL_A_TRAIL_IS_READ_NEWEST_FIRST_A_PAGE_AT_A_TIME)
+    void aTrailIsReadNewestFirstAPageAtATime() throws Exception {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setUrl(SharedPostgres.urlFor("AskingWhatNeedsSomebodyIT"));
+        ds.setUser(SharedPostgres.get().getUsername());
+        ds.setPassword(SharedPostgres.get().getPassword());
+        ObjectStore store = new PgObjectStore(ds, cloud.jengu.dbo.policy.AuditModel.registrations());
+        String actor = "Practitioner/" + java.util.UUID.randomUUID();
+        List<String> written = new java.util.ArrayList<>();
+        for (int i = 1; i <= 5; i++) {
+            written.add(store.put(cloud.jengu.dbo.core.api.PutRequest.create("AuditEntry",
+                    cloud.jengu.dbo.policy.AuditModel.entry(actor, "read", "Patient", "p" + i, "ok", null)))
+                    .id());
+            Thread.sleep(5);
+        }
+        Asking trail = Asking.at(store);
+
+        cloud.jengu.dbo.asking.Questions.Entries first = trail.trail().by(actor).newestFirst().page(2, null);
+        assertEquals(List.of(written.get(4), written.get(3)),
+                first.entries().stream().map(cloud.jengu.dbo.core.api.StoredObject::id).toList(),
+                "the first page is not the two newest");
+        assertTrue(first.next() != null, "a page with more behind it said nowhere to go on");
+        cloud.jengu.dbo.asking.Questions.Entries second = trail.trail().by(actor).newestFirst().page(2,
+                first.next());
+        assertEquals(List.of(written.get(2), written.get(1)),
+                second.entries().stream().map(cloud.jengu.dbo.core.api.StoredObject::id).toList(),
+                "the next page did not go on where the first ended");
+        cloud.jengu.dbo.asking.Questions.Entries last = trail.trail().by(actor).newestFirst().page(2,
+                second.next());
+        assertEquals(List.of(written.get(0)),
+                last.entries().stream().map(cloud.jengu.dbo.core.api.StoredObject::id).toList());
+        assertEquals(null, last.next(), "the last page said there was more");
+    }
 }

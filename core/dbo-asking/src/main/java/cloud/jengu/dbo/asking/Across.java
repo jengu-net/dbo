@@ -526,6 +526,17 @@ public final class Across implements Questions {
         }
 
         @Override
+        public Questions.Trail newestFirst() {
+            return new TrailAcross(asked.also("newestFirst", "_sort=-_lastUpdated"));
+        }
+
+        @Override
+        public Questions.Entries page(int size, String cursor) {
+            java.util.Map.Entry<java.util.List<StoredObject>, String> page = asked.page(size, cursor, Across::wired);
+            return new Questions.Entries(page.getKey(), page.getValue());
+        }
+
+        @Override
         public Stream<StoredObject> stream() {
             return asked.stream(Across::wired);
         }

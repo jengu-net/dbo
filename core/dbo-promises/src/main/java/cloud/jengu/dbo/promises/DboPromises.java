@@ -2563,6 +2563,10 @@ public enum DboPromises implements Promise {
             "A trail entry keeps every value it is told as it was said — quotes, backslashes, line breaks and "
             + "all: what an act's reason or detail says never breaks the entry recording it, so no act goes "
             + "unrecorded, or unanswered, for what it said."),
+    POL_A_TRAIL_IS_READ_NEWEST_FIRST_A_PAGE_AT_A_TIME(
+            "A trail is read from now backwards, a page at a time, each page carrying where the next begins: "
+            + "the newest entries are answered without reading the older ones, so what reading the newest "
+            + "costs does not grow with how much the trail holds."),
     POL_TRAVEL_AND_ACCESS_ARE_DIFFERENT_ENTRIES(
             "One trail; the target says what an entry is about. A hop that carried work "
             + "leaves a travel entry about the task. A participant that opened a payload "
