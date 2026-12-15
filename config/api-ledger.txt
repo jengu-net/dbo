@@ -33,6 +33,7 @@ cloud.jengu.dbo.asking.Asking.Records                                  whereNot(
 cloud.jengu.dbo.asking.Asking.Trail                                    about(String,String):cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    at(String):cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    by(String):cloud.jengu.dbo.asking.Asking.Trail
+cloud.jengu.dbo.asking.Asking.Trail                                    byAPerson():cloud.jengu.dbo.asking.Asking.Trail
 cloud.jengu.dbo.asking.Asking.Trail                                    class
 cloud.jengu.dbo.asking.Asking.Trail                                    count():long
 cloud.jengu.dbo.asking.Asking.Trail                                    newestFirst():cloud.jengu.dbo.asking.Asking.Trail
@@ -113,6 +114,7 @@ cloud.jengu.dbo.asking.Questions.Records                               whereNot(
 cloud.jengu.dbo.asking.Questions.Trail                                 about(String,String):cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 at(String):cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 by(String):cloud.jengu.dbo.asking.Questions.Trail
+cloud.jengu.dbo.asking.Questions.Trail                                 byAPerson():cloud.jengu.dbo.asking.Questions.Trail
 cloud.jengu.dbo.asking.Questions.Trail                                 count():long
 cloud.jengu.dbo.asking.Questions.Trail                                 interface
 cloud.jengu.dbo.asking.Questions.Trail                                 newestFirst():cloud.jengu.dbo.asking.Questions.Trail
@@ -2965,6 +2967,7 @@ cloud.jengu.dbo.pdi.SealingBlobStore                                   put(byte[
 cloud.jengu.dbo.pdi.SealingBlobStore                                   restore(String,byte[],String):void
 cloud.jengu.dbo.pdi.SealingBlobStore                                   restore(String,byte[],String,String):void
 cloud.jengu.dbo.pdi.SealingBlobStore                                   seals():boolean
+cloud.jengu.dbo.policy.AuditModel                                      BY_A_PERSON:String
 cloud.jengu.dbo.policy.AuditModel                                      DOMAIN:String
 cloud.jengu.dbo.policy.AuditModel                                      FORWARDED_SYSTEM:String
 cloud.jengu.dbo.policy.AuditModel                                      class
@@ -3433,6 +3436,7 @@ cloud.jengu.dbo.promises.DboPromises                                   POL_RETEN
 cloud.jengu.dbo.promises.DboPromises                                   POL_RETENTION_SWEEP:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_TRAVEL_AND_ACCESS_ARE_DIFFERENT_ENTRIES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_TWO_PROFILES_HOLD_A_RECORD_TO_THE_LONGER_FLOOR:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   POL_WHAT_PEOPLE_DID_IS_ASKED_OF_THE_TRAIL_ITSELF:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PRM_A_STORY_IS_CITED_NOT_CLAIMED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PRM_COVERAGE_ON_THE_RESULTS_PAGE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PRM_PROJECTION_IS_GENERATED:cloud.jengu.dbo.promises.DboPromises

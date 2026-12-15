@@ -2567,6 +2567,10 @@ public enum DboPromises implements Promise {
             "A trail is read from now backwards, a page at a time, each page carrying where the next begins: "
             + "the newest entries are answered without reading the older ones, so what reading the newest "
             + "costs does not grow with how much the trail holds."),
+    POL_WHAT_PEOPLE_DID_IS_ASKED_OF_THE_TRAIL_ITSELF(
+            "What people did — themselves, or through a process acting for them — is asked of the trail "
+            + "itself, not found by reading every entry the machinery wrote: an entry says whether a person did "
+            + "it, so the store answers the people's acts alone."),
     POL_TRAVEL_AND_ACCESS_ARE_DIFFERENT_ENTRIES(
             "One trail; the target says what an entry is about. A hop that carried work "
             + "leaves a travel entry about the task. A participant that opened a payload "

@@ -526,6 +526,12 @@ public final class Across implements Questions {
         }
 
         @Override
+        public Questions.Trail byAPerson() {
+            return asked.refusing("byAPerson", "whether a person did it is carried on the entry and the face "
+                    + "renders no parameter for it");
+        }
+
+        @Override
         public Questions.Trail newestFirst() {
             return new TrailAcross(asked.also("newestFirst", "_sort=-_lastUpdated"));
         }

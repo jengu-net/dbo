@@ -245,4 +245,38 @@ class AskingWhatNeedsSomebodyIT {
                 last.entries().stream().map(cloud.jengu.dbo.core.api.StoredObject::id).toList());
         assertEquals(null, last.next(), "the last page said there was more");
     }
+
+    @Test
+    @DisplayName("what people did is asked of the trail itself: a person's own act and a process's for a person, "
+            + "never the machinery's own")
+    @Proving(DboPromises.POL_WHAT_PEOPLE_DID_IS_ASKED_OF_THE_TRAIL_ITSELF)
+    void whatPeopleDidIsAskedOfTheTrailItself() {
+        PGSimpleDataSource ds = new PGSimpleDataSource();
+        ds.setUrl(SharedPostgres.urlFor("AskingWhatNeedsSomebodyIT"));
+        ds.setUser(SharedPostgres.get().getUsername());
+        ds.setPassword(SharedPostgres.get().getPassword());
+        ObjectStore store = new PgObjectStore(ds, cloud.jengu.dbo.policy.AuditModel.registrations());
+        String target = "p-" + java.util.UUID.randomUUID();
+        String own = store.put(cloud.jengu.dbo.core.api.PutRequest.create("AuditEntry",
+                cloud.jengu.dbo.policy.AuditModel.entry("Practitioner/" + target, "read", "Patient", target, "ok",
+                        null))).id();
+        store.put(cloud.jengu.dbo.core.api.PutRequest.create("AuditEntry",
+                cloud.jengu.dbo.policy.AuditModel.entry("system", "retention-remove", "Patient", target, "ok",
+                        null)));
+        String forThem;
+        cloud.jengu.dbo.core.api.Caller.setChain("edge-local-place", "Practitioner/" + target);
+        try {
+            forThem = store.put(cloud.jengu.dbo.core.api.PutRequest.create("AuditEntry",
+                    cloud.jengu.dbo.policy.AuditModel.entry("edge-local-place", "update", "Patient", target, "ok",
+                            null))).id();
+        } finally {
+            cloud.jengu.dbo.core.api.Caller.clear();
+        }
+
+        List<String> people = Asking.at(store).trail().about("Patient", target).byAPerson().newestFirst()
+                .page(10, null).entries().stream().map(cloud.jengu.dbo.core.api.StoredObject::id).toList();
+
+        assertEquals(List.of(forThem, own), people,
+                "the people's acts were not the person's own and the process's for them, newest first");
+    }
 }

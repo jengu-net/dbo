@@ -33,6 +33,19 @@ public final class AuditModel {
      */
     public static final String FORWARDED_SYSTEM = "urn:dbo:audit:forwarded";
 
+    /** The entry's mark that a person did what it records, themselves or through a process acting for them. */
+    public static final String BY_A_PERSON = "byAPerson";
+
+    /** The kinds of record a person is, as an entry names who did it or for whom: FHIR's own. */
+    static final Set<String> PEOPLE = Set.of("Patient", "Practitioner", "PractitionerRole", "RelatedPerson",
+            "Person");
+
+    /** Whether a reference names a person, by the kind of record it names. */
+    static boolean person(String reference) {
+        int slash = reference == null ? -1 : reference.indexOf('/');
+        return slash > 0 && PEOPLE.contains(reference.substring(0, slash));
+    }
+
     private AuditModel() {
     }
 
@@ -63,6 +76,13 @@ public final class AuditModel {
             // actor alone.
             if (((java.util.Map<?, ?>) n).get("appliance") != null) {
                 e.value("appliance", EnvelopeValue.of(Json.str(n, "appliance")));
+            }
+            // Whether a person did it, themselves or through a process acting for them. Queryable because
+            // "what did people do" is the question most often asked of a trail, and the machinery writes
+            // thousands of entries for every one of a person's: asked after reading, it reads them all.
+            Object onBehalfOf = ((java.util.Map<?, ?>) n).get("onBehalfOf");
+            if (person(Json.str(n, "actor")) || (onBehalfOf != null && person(String.valueOf(onBehalfOf)))) {
+                e.value(BY_A_PERSON, EnvelopeValue.of("true"));
             }
             return e;
         };

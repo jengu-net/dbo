@@ -533,6 +533,12 @@ public final class Asking implements Questions {
             return also("newestFirst", criteria -> criteria.sortByLastUpdated(false));
         }
 
+        /** What people did, themselves or through a process acting for them. */
+        public Trail byAPerson() {
+            return also("byAPerson", criteria -> criteria.eq("byAPerson",
+                    EnvelopeValue.of("true")));
+        }
+
         /** One page, from where the cursor left off. */
         public Questions.Entries page(int size, String cursor) {
             long began = System.nanoTime();

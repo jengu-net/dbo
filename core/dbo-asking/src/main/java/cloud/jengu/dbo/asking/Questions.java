@@ -166,6 +166,9 @@ public interface Questions {
         /** Since when. */
         Trail since(Instant when);
 
+        /** What people did, themselves or through a process acting for them. */
+        Trail byAPerson();
+
         /**
          * The newest entry first: a trail is read from now backwards, and a page of the newest is the first
          * thing anybody looking at one asks for.
