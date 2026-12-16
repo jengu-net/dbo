@@ -362,6 +362,11 @@ public enum DboPromises implements Promise {
             + "find starts nothing. The searches are given before the tenant's feed is first "
             + "read, so nothing written while no node ran is passed over."),
 
+    PROC_A_STEP_STARTED_ONCE_PER_RECORD_STARTS_ONE_RUN_OF_IT("A step declared to start "
+            + "once per record starts one run on the first version of a record its search finds, "
+            + "keyed by the record, and the record's later versions start nothing more: work a "
+            + "record needs once is not repeated, nor written to the trail, for every change to it."),
+
     PROC_A_STEP_STARTS_AT_A_MOMENT_ITS_RECORD_NAMES("A step declared due at a moment a "
             + "matching record names starts one run of that record once the moment, and the "
             + "lag it declares, has come, waiting for it in a durable sleep; a record that no "

@@ -69,6 +69,7 @@ class ATickStartsOneRunOnEveryNodeIT {
     private static final String HANDLE = "ward.orders.handle";
     private static final String RAISE = "ward.orders.raise";
     private static final String READ = "ward.messages.read";
+    private static final String WELCOME = "ward.messages.welcome";
     private static final String DECLARED = """
             {"code":"%s","face":"r5","types":[
               {"name":"Basic","identity":"internal","handling":"operational"},
@@ -87,6 +88,9 @@ class ATickStartsOneRunOnEveryNodeIT {
                "starts":{"every":"0 0 * * * *","missed":"skip","keep":"PT1S","where":"origin"}},
               {"code":"ward.messages.assign","slots":{"message":"Communication"},
                "starts":{"change":"Communication?status=on-hold","keep":"P1D",
+                         "where":"origin"}},
+              {"code":"ward.messages.welcome","slots":{"message":"Communication"},
+               "starts":{"change":"Communication?status=on-hold","once":true,"keep":"P1D",
                          "where":"origin"}},
               {"code":"ward.orders.fulfil","slots":{"order":"Reference(CommunicationRequest)"},
                "lasts":true,
@@ -281,6 +285,38 @@ class ATickStartsOneRunOnEveryNodeIT {
         assertEquals(expected, field(entry, "lastRun"), entry);
         assertEquals("1", number(entry, "started"),
                 "a message the search does not find started a run too: " + entry);
+    }
+
+    @Test
+    @Order(5)
+    @DisplayName("a step started once per record starts one run on a message's first matching "
+            + "version, and its later versions start nothing more, while a step started per "
+            + "version starts one for each")
+    @Proving(DboPromises.PROC_A_STEP_STARTED_ONCE_PER_RECORD_STARTS_ONE_RUN_OF_IT)
+    void aStepStartedOncePerRecordStartsOneRunOfIt() throws Exception {
+        String held = write("{\"resourceType\":\"Communication\",\"status\":\"on-hold\"}");
+        String entry = until(WELCOME, WELCOME + "/change/" + held);
+        String started = number(entry, "started");
+
+        HttpResponse<String> again = http.send(HttpRequest.newBuilder(URI.create(
+                                "http://127.0.0.1:" + north.port() + "/t/" + WARD
+                                        + "/fhir/Communication/" + held))
+                        .header("Authorization", "Bearer " + token(north, "desk"))
+                        .header("Content-Type", "application/fhir+json")
+                        .PUT(HttpRequest.BodyPublishers.ofString("{\"resourceType\":"
+                                + "\"Communication\",\"id\":\"" + held + "\",\"status\":"
+                                + "\"on-hold\",\"note\":[{\"text\":\"still waiting\"}]}"))
+                        .build(),
+                HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, again.statusCode(), again.body());
+        // The per-version step has seen the second version, so the feed has
+        // handed it to every step watching it.
+        until(ASSIGN, ASSIGN + "/change/" + held + "/2");
+
+        String after = entryOf(steps(north, "rounds"), WELCOME);
+        assertEquals(started, number(after, "started"),
+                "the message's second version started the once-per-record step again: " + after);
+        assertEquals(WELCOME + "/change/" + held, field(after, "lastRun"), after);
     }
 
     @Test

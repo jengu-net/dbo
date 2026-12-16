@@ -131,6 +131,9 @@ refused, and a step that says neither leaves its asker the answer alone
 - `change` is a search. Each version of a record it finds starts one run, with
   the record in the step's one slot of that type. A record it does not find
   starts nothing.
+  With `"once": true`, only the first version it finds starts a run, keyed by
+  the record alone: work a record needs once — giving it to somebody, say — is
+  not repeated, nor written to the trail, for every later change to it.
 - `due` is a search too. A record it finds starts one run once the moment its
   `at` element names, plus `after`, has come. A record the search no longer
   finds by then starts nothing.

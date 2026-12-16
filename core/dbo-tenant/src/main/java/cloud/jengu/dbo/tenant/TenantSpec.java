@@ -594,9 +594,19 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
      *               only for a calendar rule
      * @param keep   how long the runs it starts are kept
      * @param where  where it starts
+     * @param once   for a step started by a change: one run per record, on its first matching
+     *               change, rather than one per version — for work a record needs once, such
+     *               as giving it to somebody, which its later versions would only repeat
      */
     public record Starts(String every, String change, String due, String at,
-            java.time.Duration after, Missed missed, java.time.Duration keep, Where where) {
+            java.time.Duration after, Missed missed, java.time.Duration keep, Where where,
+            boolean once) {
+
+        /** One run per matching version, as a step declared without {@code once} starts. */
+        public Starts(String every, String change, String due, String at,
+                java.time.Duration after, Missed missed, java.time.Duration keep, Where where) {
+            this(every, change, due, at, after, missed, keep, where, false);
+        }
 
         /** What a tick missed while no node ran becomes. */
         public enum Missed {
@@ -1863,6 +1873,15 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
                     + "say what a tick missed while no node ran becomes — declare 'missed' "
                     + "as 'once' or 'skip'");
         }
+        Object onceNode = startsNode instanceof java.util.Map<?, ?> fields ? fields.get("once") : null;
+        if (onceNode != null && !(onceNode instanceof Boolean)) {
+            throw new IllegalArgumentException("says 'once' as " + onceNode + " — it is true or false");
+        }
+        boolean once = Boolean.TRUE.equals(onceNode);
+        if (once && change == null) {
+            throw new IllegalArgumentException("starts once per record, and is not started by a "
+                    + "change to one — 'once' is only for a step started by 'change'");
+        }
         String keep = Json.strOpt(startsNode, "keep");
         if (keep == null) {
             throw new IllegalArgumentException("starts itself and does not say how long the "
@@ -1886,7 +1905,7 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
         }
         return new Starts(every, change, due, at, lag,
                 missed == null ? null : named(Starts.Missed.class, "missed", missed), kept,
-                named(Starts.Where.class, "where", where));
+                named(Starts.Where.class, "where", where), once);
     }
 
     private static java.time.Duration duration(String field, String value) {

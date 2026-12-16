@@ -3523,6 +3523,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ST
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_CODE_BELONGS_TO_ONE_LEVEL:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_GRANTS_THE_RIGHT_TO_OVERRIDE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_SAYS_WHEN_IT_STARTS_ITSELF:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_STARTED_ONCE_PER_RECORD_STARTS_ONE_RUN_OF_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_STARTS_AT_A_MOMENT_ITS_RECORD_NAMES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_STARTS_ON_A_MATCHING_CHANGE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_STEP_STARTS_WHERE_IT_IS_DECLARED_TO:cloud.jengu.dbo.promises.DboPromises
@@ -5690,6 +5691,8 @@ cloud.jengu.dbo.tenant.TenantSpec.Starts                               hashCode(
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               keep():Duration
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               missed():cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               new(String,String,String,String,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Where)
+cloud.jengu.dbo.tenant.TenantSpec.Starts                               new(String,String,String,String,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Where,boolean)
+cloud.jengu.dbo.tenant.TenantSpec.Starts                               once():boolean
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               record
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               toString():String
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               type():String

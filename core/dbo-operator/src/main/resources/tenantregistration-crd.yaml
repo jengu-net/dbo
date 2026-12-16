@@ -340,6 +340,8 @@ spec:
                           where:
                             type: string
                             enum: [origin, places, everywhere]
+                          once:
+                            type: boolean
                 # Steps the DEPLOYMENT performs for every tenant that admits
                 # them, declared in the management tenant's registration and
                 # refused in anybody else's. Declared here all the same: the
@@ -429,6 +431,8 @@ spec:
                           where:
                             type: string
                             enum: [origin, places, everywhere]
+                          once:
+                            type: boolean
                 # Steps the deployment performs that THIS tenant will not
                 # have done to its data. Admitted by saying nothing, which is
                 # the ordinary case; a step the deployment declares required

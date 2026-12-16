@@ -178,8 +178,10 @@ final class SelfStarting implements AutoCloseable {
         TenantSpec.Starts starts = step.starts();
         Map<String, RunSlot> inputs = Map.of(slotOf(step), RunSlot.referring(type + "/" + id));
         if (starts.change() != null) {
-            started(code, surface.startedOn(step, "change/" + id + "/" + version, inputs,
-                    occasion, null).key());
+            // Once per record: keyed by the record alone, so a later version
+            // finds the run its first one started and starts nothing.
+            started(code, surface.startedOn(step, starts.once() ? "change/" + id
+                    : "change/" + id + "/" + version, inputs, occasion, null).key());
             return null;
         }
         Instant moment = read.apply(type, id).map(payload -> momentIn(payload, starts.at()))
