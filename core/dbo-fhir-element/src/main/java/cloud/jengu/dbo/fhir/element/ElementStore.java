@@ -1167,8 +1167,7 @@ public final class ElementStore implements FhirStoreFacade,
             return 0;
         }
         Map<String, List<SearchParameter>> authored = new java.util.LinkedHashMap<>();
-        for (StoredObject stored : store.select(
-                cloud.jengu.dbo.core.api.Criteria.of(SEARCH_PARAMETER))) {
+        for (StoredObject stored : everyParameterHeld()) {
             SearchParameter parameter = readParameter(stored);
             if (parameter == null) {
                 continue;
@@ -1266,6 +1265,23 @@ public final class ElementStore implements FhirStoreFacade,
      * search this store cannot run, and the two are indistinguishable to
      * anybody reading an empty result.
      */
+    /**
+     * Every search parameter the tenant holds, page by page. A plain select stops at its default hundred, and a
+     * tenant taking its version's parameters from a face root holds more than a thousand: one it took from a
+     * dependency besides sorted past the hundredth and was never put in force, while everything looked healthy.
+     */
+    private List<StoredObject> everyParameterHeld() {
+        List<StoredObject> held = new ArrayList<>();
+        cloud.jengu.dbo.core.api.Criteria every = cloud.jengu.dbo.core.api.Criteria.of(SEARCH_PARAMETER).limit(500);
+        String cursor = null;
+        do {
+            cloud.jengu.dbo.core.api.feed.FeedChunk<StoredObject> chunk = store.page(every, cursor);
+            held.addAll(chunk.items());
+            cursor = chunk.drained() ? null : chunk.nextCursor();
+        } while (cursor != null);
+        return held;
+    }
+
     private void compileParametersHeld() {
         List<cloud.jengu.dbo.definitions.DefinitionParameter> compiled = new ArrayList<>();
         for (FhirTypeConfig type : types) {
@@ -1325,11 +1341,21 @@ public final class ElementStore implements FhirStoreFacade,
      * lane. Dropping it silently would leave a tenant holding a definition
      * that does nothing, with nothing anywhere saying why.
      */
+    /** A field's text, or null where the record does not say it. */
+    private static String optional(Object node, String field) {
+        Object value = node instanceof Map<?, ?> fields ? fields.get(field) : null;
+        return value == null ? null : String.valueOf(value);
+    }
+
     private SearchParameter readParameter(StoredObject stored) {
         Object node = Json.parse(new String(stored.payload(), StandardCharsets.UTF_8));
-        String code = Json.str(node, "code");
-        String expression = Json.str(node, "expression");
-        String type = Json.str(node, "type");
+        String code = optional(node, "code");
+        String expression = optional(node, "expression");
+        String type = optional(node, "type");
+        if (expression == null && code != null && type != null) {
+            // Nothing to extract: the version's own composite and special parameters are defined so. Not a fault.
+            return null;
+        }
         if (code == null || code.startsWith("_") || type == null) {
             LOG.warn("a stored SearchParameter names no usable code or type and is not in "
                     + "force: id={} code={} type={}", stored.id(), code, type);

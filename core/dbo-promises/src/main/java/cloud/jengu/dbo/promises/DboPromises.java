@@ -2952,6 +2952,10 @@ public enum DboPromises implements Promise {
             + "The claims and the edges are equal and not merely contained — an exclusive "
             + "claim nobody made would refuse somebody else's write, and an edge nobody "
             + "declared would answer a search that should find nothing."),
+    SRCH_A_PARAMETER_TAKEN_FROM_A_DEPENDENCY_IS_IN_FORCE("A search parameter a tenant takes from what it "
+            + "depends on is in force there as one it wrote itself: the records it held before are extracted under "
+            + "it, and it is searched and sorted by."),
+
     SRCH_A_PARAMETER_IS_COMPILED_WHEN_IT_ARRIVES(
             "Every way a tenant can be asked after a record — the version's own parameters "
             + "and whatever the tenant has authored — is compiled when the definition "

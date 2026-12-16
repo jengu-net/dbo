@@ -3659,6 +3659,7 @@ cloud.jengu.dbo.promises.DboPromises                                   SHAPE_TOO
 cloud.jengu.dbo.promises.DboPromises                                   SHAPE_UNPARSEABLE_VERSION_REFUSED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SHAPE_WRITTEN_UNDER_STAMPED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SRCH_A_PARAMETER_IS_COMPILED_WHEN_IT_ARRIVES:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   SRCH_A_PARAMETER_TAKEN_FROM_A_DEPENDENCY_IS_IN_FORCE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SRCH_A_REINDEX_HOLDS_NO_TRANSACTION_WHILE_IT_EXTRACTS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SRCH_CUSTOM_PARAMETERS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SRCH_DECLARED_INDEXES:cloud.jengu.dbo.promises.DboPromises
