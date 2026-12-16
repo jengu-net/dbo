@@ -16,7 +16,46 @@ public record TenantPolicies(
         Map<String, Retention> retention,
         Map<String, String> organisationPaths,
         Map<String, Audience> audiences,
-        Map<String, ContentKind> content) {
+        Map<String, ContentKind> content,
+        AuditArchive auditArchive) {
+
+    /**
+     * Where the tenant's trail is handed off before it leaves the store, and how long each keeps it.
+     *
+     * <p>The store is for the trail that is used: it keeps an entry {@code keepInStore}, searchable. Before that is
+     * past the entry is handed, a day to a file, to the archive the tenant names; only an entry handed off is let go,
+     * so an archive that is away stops the letting go and loses nothing. The archive's files are let go after
+     * {@code keepArchived}, or kept for good where that is not said.
+     *
+     * @param folder       an absolute path the files are written under, a folder per tenant
+     * @param keepInStore  how long an entry stays in the store, a day at least
+     * @param keepArchived how long a day's file is kept, no shorter than the store keeps it; null for good
+     */
+    public record AuditArchive(String folder, Duration keepInStore, Duration keepArchived) {
+        public AuditArchive {
+            if (folder == null || !folder.startsWith("/")) {
+                throw new IllegalArgumentException("the audit archive is a folder named by an absolute path: '"
+                        + folder + "' is not");
+            }
+            if (keepInStore == null || keepInStore.compareTo(Duration.ofDays(1)) < 0) {
+                throw new IllegalArgumentException("the audit archive's keepInStore is a day at least: "
+                        + keepInStore);
+            }
+            if (keepArchived != null && keepArchived.compareTo(keepInStore) < 0) {
+                throw new IllegalArgumentException("the audit archive's keepArchived (" + keepArchived
+                        + ") is shorter than its keepInStore (" + keepInStore + "): a file would go before the "
+                        + "entries it holds");
+            }
+        }
+    }
+
+    /** Compatibility shape: no audit archive declared, so the trail stays in the store. */
+    public TenantPolicies(AuditLevel audit, Discipline writeDiscipline,
+            Map<String, Discipline> perTypeDiscipline, Map<String, Retention> retention,
+            Map<String, String> organisationPaths, Map<String, Audience> audiences,
+            Map<String, ContentKind> content) {
+        this(audit, writeDiscipline, perTypeDiscipline, retention, organisationPaths, audiences, content, null);
+    }
 
     /**
      * A kind of content the tenant holds whole, and how long each place
@@ -369,6 +408,16 @@ public record TenantPolicies(
     public static TenantPolicies parse(Object specRoot) {
         Map<String, Object> root = (Map<String, Object>) specRoot;
         AuditLevel audit = AuditLevel.NONE;
+        AuditArchive auditArchive = null;
+        if (root.get("audit") instanceof Map<?, ?> auditBlock
+                && auditBlock.get("archive") instanceof Map<?, ?> archive) {
+            auditArchive = new AuditArchive(archive.get("folder") == null ? null
+                    : String.valueOf(archive.get("folder")),
+                    archive.get("keepInStore") == null ? null
+                            : period(String.valueOf(archive.get("keepInStore"))),
+                    archive.get("keepArchived") == null ? null
+                            : period(String.valueOf(archive.get("keepArchived"))));
+        }
         if (root.get("audit") instanceof Map<?, ?> auditBlock) {
             audit = switch (String.valueOf(auditBlock.get("level"))) {
                 case "none" -> AuditLevel.NONE;
@@ -480,7 +529,7 @@ public record TenantPolicies(
             });
         }
         return new TenantPolicies(audit, discipline, perType, retention, organisationPaths,
-                audiences, content);
+                audiences, content, auditArchive);
     }
 
     private static Retention bounds(Map<String, Object> rule) {

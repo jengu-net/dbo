@@ -37,7 +37,28 @@ the run as its occasion. So the trail can say that nobody looked
 
 The trail is a type the tenant holds, served on an R5 or R4 face as
 `AuditEvent`, searched by who, what, when, kind and run, exported and restored
-with the tenant. No credential can update or remove an entry; retention's sweep
-is the only removal. Erasing a person leaves the trail standing and unable to
+with the tenant. No credential can update or remove an entry; the one way an entry
+leaves the store is handed off to the tenant's archive, below. Erasing a person leaves the trail standing and unable to
 say whom it was about, which is what lets the clinic show it handled the
 request without the proof becoming a copy of what was removed.
+
+## Kept longer as files
+
+A store is for the trail that is used. A tenant that keeps its trail longer
+declares an archive, and the store hands each day to it once the day is over:
+
+```json
+"audit": { "level": "writes",
+           "archive": { "folder": "/var/lib/dbo/audit-archive",
+                        "keepInStore": "P90D", "keepArchived": "P180D" } }
+```
+
+A day goes to one file, `<folder>/<tenant>/<year>/<tenant>-audit-<day>.jsonl.gz`:
+its entries in the order they were stored, each with its chain hash. The store
+keeps its own account of the day (`AuditHandOff`: the file, its SHA-256 and how
+many entries it holds), and lets the day's entries go only once it is handed off
+and `keepInStore` is past, saying so on the trail in one entry naming the file.
+An archive that is away stops the letting go and loses nothing; a day found to
+hold more than its file is kept. The files are let go after `keepArchived`, or
+kept for good where it is not said, and never while the store still holds their
+day.

@@ -33,6 +33,16 @@ public final class AuditModel {
      */
     public static final String FORWARDED_SYSTEM = "urn:dbo:audit:forwarded";
 
+    /**
+     * The type of the store's account of a day of the trail handed to the tenant's archive: the day, the file, its
+     * SHA-256 and how many entries it holds. One a day, kept when the day's entries are let go, so what left the store
+     * and where it went is said by the store itself.
+     */
+    public static final String HAND_OFF = "AuditHandOff";
+
+    /** The system a hand-off is known by: its day. */
+    public static final String HAND_OFF_SYSTEM = "urn:dbo:audit:handed-off";
+
     /** The entry's mark that a person did what it records, themselves or through a process acting for them. */
     public static final String BY_A_PERSON = "byAPerson";
 
@@ -98,8 +108,18 @@ public final class AuditModel {
         // that identifies an entry is the forwarder's own id, and an entry
         // this store wrote emits none — so nothing dbo records claims
         // anything, and a forwarded one claims exactly once.
+        EnvelopeExtractor handOff = (type, payload) -> {
+            Object n = Json.parse(new String(payload, StandardCharsets.UTF_8));
+            Envelope e = new Envelope();
+            e.identifier(HAND_OFF_SYSTEM, Json.str(n, "day"));
+            return e;
+        };
         return List.of(new TypeRegistration("AuditEntry", DOMAIN, IdentityClass.IDENTIFIER,
-                Set.of(FORWARDED_SYSTEM), Handling.audit(), extractor, List.of()));
+                        Set.of(FORWARDED_SYSTEM), Handling.audit(), extractor, List.of()),
+                // Versioned and the store's own: a day found to hold more than was handed off is handed off
+                // again, and the account says so.
+                new TypeRegistration(HAND_OFF, DOMAIN, IdentityClass.IDENTIFIER, Set.of(HAND_OFF_SYSTEM),
+                        Handling.storeAuthored(), handOff, List.of()));
     }
 
     /**

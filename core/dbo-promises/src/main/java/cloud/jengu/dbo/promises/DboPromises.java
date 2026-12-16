@@ -2582,6 +2582,12 @@ public enum DboPromises implements Promise {
             "A trail is read from now backwards, a page at a time, each page carrying where the next begins: "
             + "the newest entries are answered without reading the older ones, so what reading the newest "
             + "costs does not grow with how much the trail holds."),
+    POL_THE_TRAIL_LEAVES_THE_STORE_ONLY_HANDED_OFF_TO_ITS_ARCHIVE("A tenant may declare an archive for its trail: "
+            + "each day, once over, is written to a file there and the store keeps the file's digest and count; a "
+            + "day's entries leave the store only once handed off and past the store's declared time, the trail "
+            + "saying so in one entry naming the file. A day not handed off, or holding more than its file, is never "
+            + "let go, and the archive's files are let go after their own time."),
+
     POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
             + "on the trail, saying the rule and naming each record it removed, found by any of them as an "
             + "entry about one record is: what the machinery let go of is proven record by record without "
