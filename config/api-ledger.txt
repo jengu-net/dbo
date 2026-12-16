@@ -2970,6 +2970,7 @@ cloud.jengu.dbo.pdi.SealingBlobStore                                   seals():b
 cloud.jengu.dbo.policy.AuditModel                                      BY_A_PERSON:String
 cloud.jengu.dbo.policy.AuditModel                                      DOMAIN:String
 cloud.jengu.dbo.policy.AuditModel                                      FORWARDED_SYSTEM:String
+cloud.jengu.dbo.policy.AuditModel                                      about(String,String,String,List,String,String):byte[]
 cloud.jengu.dbo.policy.AuditModel                                      class
 cloud.jengu.dbo.policy.AuditModel                                      entry(String,String,String,String,String,String):byte[]
 cloud.jengu.dbo.policy.AuditModel                                      entry(String,String,String,String,String,String,String,Map):byte[]
@@ -3424,6 +3425,7 @@ cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT
 cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT_UNCONDITIONALLY_APPEND_ONLY:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_REMOVAL_NAMES_ITS_PROFILE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_RUNS_TRAIL_IS_CHAINED_FROM_THE_TASK:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_TRAIL_IS_READ_NEWEST_FIRST_A_PAGE_AT_A_TIME:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_COLLECTING_IS_A_READING:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_CONTENT_IS_OF_A_DECLARED_KIND:cloud.jengu.dbo.promises.DboPromises

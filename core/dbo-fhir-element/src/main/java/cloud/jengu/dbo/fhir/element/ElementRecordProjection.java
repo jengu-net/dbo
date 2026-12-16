@@ -1155,6 +1155,13 @@ final class ElementRecordProjection implements RecordProjection {
             }
             entities.append('}');
         }
+        // One act over many records — a retention pass — names each as an entity of its own.
+        if (entry.get("targetIds") instanceof List<?> many) {
+            for (Object id : many) {
+                entities.append(entities.isEmpty() ? "" : ",").append("{\"what\":{\"reference\":")
+                        .append(Json.quoted(entry.get("targetType") + "/" + id)).append("}}");
+            }
+        }
         if (entry.get("run") != null) {
             // the run this interaction was part of, by the run's own key: what
             // a reader follows back from a record to the work that made it

@@ -2577,6 +2577,11 @@ public enum DboPromises implements Promise {
             "A trail is read from now backwards, a page at a time, each page carrying where the next begins: "
             + "the newest entries are answered without reading the older ones, so what reading the newest "
             + "costs does not grow with how much the trail holds."),
+    POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
+            + "on the trail, saying the rule and naming each record it removed, found by any of them as an "
+            + "entry about one record is: what the machinery let go of is proven record by record without "
+            + "an entry a record burying what people did."),
+
     POL_WHAT_PEOPLE_DID_IS_ASKED_OF_THE_TRAIL_ITSELF(
             "What people did — themselves, or through a process acting for them — is asked of the trail "
             + "itself, not found by reading every entry the machinery wrote: an entry says whether a person did "

@@ -191,10 +191,13 @@ class PolicyIT {
     @Test
     @Order(6)
     @Proving({DboPromises.POL_DECLARATIVE_RETENTION, DboPromises.POL_POLICY_REPLAY_ON_RESTORE,
-            DboPromises.POL_RETENTION_SWEEP, DboPromises.PROC_TRACE_JOIN})
+            DboPromises.POL_RETENTION_SWEEP, DboPromises.PROC_TRACE_JOIN,
+            DboPromises.POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED})
     void retentionRemovesExpiredObjectsAndAuditsTheRemoval() throws Exception {
         PutResult old = store.put(PutRequest.create("Observation", observation("Vana")));
         backdate(old.id(), "45 days");
+        PutResult older = store.put(PutRequest.create("Observation", observation("Vanem")));
+        backdate(older.id(), "46 days");
         // archive BEFORE the sweep, with the aged timestamps — the
         // come-up-already-swept candidate
         ByteArrayOutputStream archive = new ByteArrayOutputStream();
@@ -237,6 +240,18 @@ class PolicyIT {
         assertTrue(audit.contains("retention-remove") && audit.contains("removeAfter=")
                 && audit.contains(old.id()), "the removal is audited with the rule");
         assertTrue(!audit.contains("Vana"), "the audit never retains the removed data");
+
+        // One act, one entry: the pass that removed both says so once, naming
+        // each, and is found by either as an entry about one record is.
+        List<StoredObject> aboutOld = store.select(Criteria.of("AuditEntry")
+                .eq("interaction", EnvelopeValue.of("retention-remove"))
+                .eq("targetId", EnvelopeValue.of(old.id())));
+        List<StoredObject> aboutOlder = store.select(Criteria.of("AuditEntry")
+                .eq("interaction", EnvelopeValue.of("retention-remove"))
+                .eq("targetId", EnvelopeValue.of(older.id())));
+        assertEquals(1, aboutOld.size(), "the removal is not one entry found by the record's id");
+        assertEquals(aboutOld.get(0).id(), aboutOlder.isEmpty() ? null : aboutOlder.get(0).id(),
+                "the two records one pass removed are not named by one entry");
 
         // a restored pre-sweep archive comes up already swept: restore, sweep at bring-up
         CoSignedArchive.over(archive.toByteArray(), ownerKey)

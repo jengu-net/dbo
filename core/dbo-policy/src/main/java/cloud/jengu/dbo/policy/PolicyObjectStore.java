@@ -598,6 +598,15 @@ public final class PolicyObjectStore implements ObjectStore,
                 AuditModel.entry(Caller.current(), interaction, typeName, targetId, "ok", rule)));
     }
 
+    /** One entry for one act over these records of a type, naming each. */
+    void recordAll(String interaction, String typeName, List<String> targetIds, String rule) {
+        if (targetIds.isEmpty()) {
+            return;
+        }
+        inner.put(PutRequest.create("AuditEntry",
+                AuditModel.about(Caller.current(), interaction, typeName, targetIds, "ok", rule)));
+    }
+
     /**
      * §15.1 open upward: applications contribute business-level events. The
      * caller supplies WHAT happened (code, target, coded detail — ids and

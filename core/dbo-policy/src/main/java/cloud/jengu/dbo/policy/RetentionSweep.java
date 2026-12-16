@@ -384,9 +384,22 @@ public final class RetentionSweep {
                 .map(reference -> reference.substring(prefix.length())).toArray();
     }
 
-    /** Each record from state and history, with what is said of it, audited by id and rule. */
+    /**
+     * Each record from state and history, with what is said of it, audited by rule as one entry naming every id
+     * the pass removed — written however the pass ends, so a record removed is never one the trail does not name.
+     */
     private void remove(Connection c, String typeName, List<String> ids, String rule)
             throws SQLException {
+        List<String> removed = new ArrayList<>();
+        try {
+            removeEach(c, ids, removed);
+        } finally {
+            auditSink.recordAll("retention-remove", typeName, removed,
+                    rule + (atAPlace ? " at a place" : ""));
+        }
+    }
+
+    private void removeEach(Connection c, List<String> ids, List<String> removed) throws SQLException {
         for (String id : ids) {
             c.setAutoCommit(false);
             try {
@@ -409,8 +422,7 @@ public final class RetentionSweep {
             } finally {
                 c.setAutoCommit(true);
             }
-            auditSink.record("retention-remove", typeName, id,
-                    rule + (atAPlace ? " at a place" : ""));
+            removed.add(id);
         }
     }
 }

@@ -59,6 +59,14 @@ public final class AuditModel {
             if (((java.util.Map<?, ?>) n).get("targetId") != null) {
                 e.value("targetId", EnvelopeValue.of(Json.str(n, "targetId")));
             }
+            // One act over many records names each, and is found by any of them.
+            if (((java.util.Map<?, ?>) n).get("targetIds") instanceof java.util.List<?> many) {
+                for (Object id : many) {
+                    if (id != null) {
+                        e.value("targetId", EnvelopeValue.of(String.valueOf(id)));
+                    }
+                }
+            }
             if (((java.util.Map<?, ?>) n).get("run") != null) {
                 e.value("run", EnvelopeValue.of(Json.str(n, "run")));
             }
@@ -124,6 +132,23 @@ public final class AuditModel {
     public static byte[] entry(String actor, String interaction, String targetType,
             String targetId, String outcome, String rule) {
         return entry(actor, interaction, targetType, targetId, outcome, rule, null, java.util.Map.of());
+    }
+
+    /**
+     * One entry for one act over many records of a type — a sweep removing what its rule says — naming each by
+     * id. Found by any of them as an entry about one record is, and said once rather than once a record: a sweep
+     * of five hundred is one act, and five hundred entries buried what people did.
+     */
+    public static byte[] about(String actor, String interaction, String targetType,
+            java.util.List<String> targetIds, String outcome, String rule) {
+        String one = new String(entry(actor, interaction, targetType, null, outcome, rule),
+                StandardCharsets.UTF_8);
+        StringBuilder ids = new StringBuilder("{\"targetIds\":[");
+        for (int i = 0; i < targetIds.size(); i++) {
+            ids.append(i == 0 ? "" : ",").append(quoted(targetIds.get(i)));
+        }
+        ids.append("],\"count\":\"").append(targetIds.size()).append("\",");
+        return (ids + one.substring(1)).getBytes(StandardCharsets.UTF_8);
     }
 
     /**
