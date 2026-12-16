@@ -7171,7 +7171,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
     }
 
     /** How many versions a round lets go of that a type keeping its current value alone should never have kept. */
-    static final int FORGET_AT_ONCE = 50_000;
+    static final int FORGET_AT_ONCE = 200_000;
 
     /**
      * The same for one tenant, which a caller waiting on one tenant's
