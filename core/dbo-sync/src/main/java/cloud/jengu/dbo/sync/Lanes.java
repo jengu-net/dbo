@@ -354,6 +354,28 @@ public final class Lanes {
     }
 
     /**
+     * The lanes that hold this side's work feed: each lane with its position, but not the lane a place hands its
+     * work home on while that place takes its own work through its own lane ({@code performed-at:}). That lane
+     * sends nothing from here, so it never comes to a position; read as a reader that has read nothing it would
+     * hold every event the feed ever kept, for good.
+     */
+    public List<Reading> holdingTheWorkFeed() {
+        return holdingTheWorkFeed(readings());
+    }
+
+    /** The same, of these readings. */
+    public static List<Reading> holdingTheWorkFeed(List<Reading> readings) {
+        Set<String> performedAt = new java.util.HashSet<>();
+        for (Reading reading : readings) {
+            if (reading.peer() != null && reading.peer().startsWith(PERFORMED_AT)) {
+                performedAt.add(reading.peer().substring(PERFORMED_AT.length()));
+            }
+        }
+        return readings.stream().filter(reading -> reading.cursor() != null || reading.peer() == null
+                || reading.peer().startsWith(PERFORMED_AT) || !performedAt.contains(reading.peer())).toList();
+    }
+
+    /**
      * One lane's place in the work feed.
      *
      * @param cursor null for a lane that has sent nothing yet

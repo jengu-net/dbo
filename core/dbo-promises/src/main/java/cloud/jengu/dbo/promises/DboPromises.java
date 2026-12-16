@@ -3253,6 +3253,9 @@ public enum DboPromises implements Promise {
     FEED_PUSH_ACK_RESUME(
             "Push consumers acknowledge with the cursor; any interrupted stream resumes "
             + "from the last acknowledged position."),
+    FEED_A_PLACES_HAND_HOME_LANE_HOLDS_NONE_OF_THE_FEED("The lane a place hands its work home on holds none of "
+            + "the work feed while the place takes its work through a lane of its own: it never reads the feed, so it "
+            + "never comes to a position, and counted as a reader that has read nothing it kept every event for good."),
     FEED_A_FEED_LETS_GO_OF_WHAT_EVERY_READER_HAS_READ_PAST("A feed's outbox lets go of the "
             + "events every reader has read past, its named consumers and each replication "
             + "lane alike, and nothing any of them has not: a reader that has read nothing "

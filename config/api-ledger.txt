@@ -3375,6 +3375,7 @@ cloud.jengu.dbo.promises.DboPromises                                   EVT_FHIR_
 cloud.jengu.dbo.promises.DboPromises                                   EVT_IN_PROCESS_SURFACE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   EVT_TRANSACTIONAL_OUTBOX:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   FEED_A_FEED_LETS_GO_OF_WHAT_EVERY_READER_HAS_READ_PAST:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   FEED_A_PLACES_HAND_HOME_LANE_HOLDS_NONE_OF_THE_FEED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   FEED_DEFINITIONS_MOVE_ON_A_FEED_OF_THEIR_OWN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   FEED_IDEMPOTENT_DELIVERY:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   FEED_KEYSET_CURSORS:cloud.jengu.dbo.promises.DboPromises
@@ -4946,6 +4947,8 @@ cloud.jengu.dbo.sync.Lanes                                             everyRunO
 cloud.jengu.dbo.sync.Lanes                                             handedAgain(String,String):cloud.jengu.dbo.sync.Lanes.Lane
 cloud.jengu.dbo.sync.Lanes                                             heldAt(String,List):int
 cloud.jengu.dbo.sync.Lanes                                             heldFromAPlace(String,List):List
+cloud.jengu.dbo.sync.Lanes                                             holdingTheWorkFeed():List
+cloud.jengu.dbo.sync.Lanes                                             holdingTheWorkFeed(List):List
 cloud.jengu.dbo.sync.Lanes                                             lane(String):Optional
 cloud.jengu.dbo.sync.Lanes                                             mark(String,String):cloud.jengu.dbo.sync.Lanes.Lane
 cloud.jengu.dbo.sync.Lanes                                             namingAcrossStores(cloud.jengu.dbo.core.face.ReferenceResolution):cloud.jengu.dbo.sync.Lanes

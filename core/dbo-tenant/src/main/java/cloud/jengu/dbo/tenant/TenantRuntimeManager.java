@@ -7125,7 +7125,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
             try {
                 java.util.List<PgChangeFeed.Reader> lanes = new java.util.ArrayList<>();
                 for (cloud.jengu.dbo.sync.Lanes.Reading lane
-                        : tenant.getValue().replication().readings()) {
+                        : tenant.getValue().replication().holdingTheWorkFeed()) {
                     lanes.add(new PgChangeFeed.Reader("lane to " + lane.peer(), lane.cursor(),
                             lane.since()));
                 }
