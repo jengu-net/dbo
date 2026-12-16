@@ -1168,6 +1168,9 @@ public final class ElementStore implements FhirStoreFacade,
         }
         Map<String, List<SearchParameter>> authored = new java.util.LinkedHashMap<>();
         for (StoredObject stored : everyParameterHeld()) {
+            if (publishedWithTheVersion(stored)) {
+                continue; // the package's own, its examples among them: they author nothing here
+            }
             SearchParameter parameter = readParameter(stored);
             if (parameter == null) {
                 continue;
@@ -1341,6 +1344,16 @@ public final class ElementStore implements FhirStoreFacade,
      * lane. Dropping it silently would leave a tenant holding a definition
      * that does nothing, with nothing anywhere saying why.
      */
+    /**
+     * Whether a stored parameter is one the FHIR package publishes, by its canonical: the version's own, which
+     * extraction already uses, and the package's examples and built-in {@code _} parameters, which no tenant wrote.
+     * Read whole now that every parameter is read, these put HL7's examples in force on a tenant's patients.
+     */
+    private static boolean publishedWithTheVersion(StoredObject stored) {
+        String url = optional(Json.parse(new String(stored.payload(), StandardCharsets.UTF_8)), "url");
+        return url != null && url.startsWith("http://hl7.org/fhir/SearchParameter/");
+    }
+
     /** A field's text, or null where the record does not say it. */
     private static String optional(Object node, String field) {
         Object value = node instanceof Map<?, ?> fields ? fields.get(field) : null;
