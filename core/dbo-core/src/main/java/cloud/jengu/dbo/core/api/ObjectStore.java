@@ -148,6 +148,14 @@ public interface ObjectStore {
      *
      * @return how many of the versions this store now holds marked
      */
+    /**
+     * Removes up to {@code max} versions kept in history of types whose handling keeps their current value alone:
+     * versions written before the store honoured it. Returns how many it removed; none once there are none.
+     */
+    default int forgetHistoryNotKept(int max) {
+        return 0;
+    }
+
     default int markHeldElsewhere(List<HeldElsewhere> marks) {
         throw new UnsupportedOperationException(
                 "this store keeps no account of what is held elsewhere");

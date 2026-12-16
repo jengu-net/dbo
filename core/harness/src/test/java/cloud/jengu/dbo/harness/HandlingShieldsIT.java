@@ -10,6 +10,8 @@ import cloud.jengu.dbo.core.api.TypeRegistration;
 import cloud.jengu.dbo.maintenance.SealedArchive;
 import cloud.jengu.dbo.maintenance.TenantExport;
 import cloud.jengu.dbo.postgres.PgObjectStore;
+import cloud.jengu.dbo.promises.DboPromises;
+import cloud.jengu.dbo.promises.Proving;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -95,6 +97,39 @@ class HandlingShieldsIT {
 
     private static byte[] body(String what) {
         return ("{\"what\":\"" + what + "\"}").getBytes(StandardCharsets.UTF_8);
+    }
+
+    @Test
+    @Timeout(300)
+    @DisplayName("a type kept current-only keeps no history, a versioned one every version, and versions kept "
+            + "before are let go a batch at a time, never another type's")
+    @Proving(DboPromises.CORE_A_TYPE_KEPT_CURRENT_ONLY_KEEPS_NO_HISTORY)
+    void aTypeKeptCurrentOnlyKeepsNoHistory() throws Exception {
+        PutResult session = store.put(PutRequest.create("Session", body("signed in")));
+        store.put(new PutRequest("Session", session.id(), null, body("still signed in")));
+        PutResult note = store.put(PutRequest.create("Note", body("first")));
+        store.put(new PutRequest("Note", note.id(), null, body("second")));
+
+        assertTrue(store.history("Session", session.id()).isEmpty(),
+                "a current-only type kept history: " + store.history("Session", session.id()).size());
+        assertEquals(2, store.history("Note", note.id()).size(), "a versioned type did not keep its versions");
+        assertEquals("still signed in", new String(store.get("Session", session.id()).orElseThrow().payload(),
+                StandardCharsets.UTF_8).replaceAll(".*\"what\":\"([^\"]*)\".*", "$1"));
+
+        // Versions a release before this one kept: three of them, as if written then.
+        String history = cloud.jengu.dbo.core.api.Domains.historyTables(DOMAIN) + "_history";
+        try (Connection c = ds.getConnection(); var st = c.createStatement()) {
+            for (int v = 10; v < 13; v++) {
+                st.execute("INSERT INTO " + history + " (id, version_id, type, last_updated, payload, deleted, "
+                        + "payload_version, chain_hash, shape, run) SELECT id, " + v + ", 'Session', last_updated, "
+                        + "payload, deleted, payload_version, chain_hash, shape, run FROM " + history
+                        + " WHERE id = '" + note.id() + "' AND version_id = 1");
+            }
+        }
+        assertEquals(2, store.forgetHistoryNotKept(2), "a batch is at most what was asked");
+        assertEquals(1, store.forgetHistoryNotKept(50), "the rest on the next");
+        assertEquals(0, store.forgetHistoryNotKept(50), "nothing once there is nothing");
+        assertEquals(2, store.history("Note", note.id()).size(), "another type's history was let go");
     }
 
     @Test

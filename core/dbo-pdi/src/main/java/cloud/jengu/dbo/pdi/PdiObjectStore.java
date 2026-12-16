@@ -450,6 +450,11 @@ public final class PdiObjectStore implements ObjectStore {
     }
 
     @Override
+    public int forgetHistoryNotKept(int max) {
+        return inner.forgetHistoryNotKept(max);
+    }
+
+    @Override
     public List<cloud.jengu.dbo.core.api.Held> inventory(String typeName, List<String> paths) {
         // Ids, identifiers and envelope values are what the main store holds
         // of a person record anyway — nothing here is inside the membrane.

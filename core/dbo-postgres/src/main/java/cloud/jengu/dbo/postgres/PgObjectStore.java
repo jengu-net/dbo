@@ -276,6 +276,9 @@ public final class PgObjectStore implements ObjectStore {
                 VALUES (?, ?, ?, ?, ?, false, ?, ?, ?::jsonb, ?)""".formatted(Domains.historyTables(domain)))) {
             String run = cloud.jengu.dbo.core.api.Caller.run();
             for (int i = 0; i < n; i++) {
+                if (!keepsHistory(types.get(i))) {
+                    continue; // only its current value, as its handling says
+                }
                 ps.setObject(1, uuids[i]);
                 ps.setLong(2, versions[i]);
                 ps.setString(3, types.get(i).typeName());
@@ -799,10 +802,53 @@ public final class PgObjectStore implements ObjectStore {
         }
     }
 
+    @Override
+    public int forgetHistoryNotKept(int max) {
+        Map<String, List<String>> byDomain = new java.util.LinkedHashMap<>();
+        for (TypeRegistration type : registry.all()) {
+            if (!keepsHistory(type)) {
+                byDomain.computeIfAbsent(type.domain(), d -> new ArrayList<>()).add(type.typeName());
+            }
+        }
+        int[] removed = {0};
+        for (Map.Entry<String, List<String>> domain : byDomain.entrySet()) {
+            if (removed[0] >= max) {
+                break;
+            }
+            withConnection(c -> {
+                // A batch at a time, by the rows' own address: a lane's millions are let go over rounds, never
+                // in one statement holding the table.
+                try (PreparedStatement ps = c.prepareStatement("""
+                        DELETE FROM %1$s_history WHERE ctid IN (
+                          SELECT ctid FROM %1$s_history WHERE type = ANY(?::text[]) LIMIT ?)"""
+                        .formatted(Domains.historyTables(domain.getKey())))) {
+                    ps.setArray(1, c.createArrayOf("text", domain.getValue().toArray()));
+                    ps.setInt(2, max - removed[0]);
+                    removed[0] += ps.executeUpdate();
+                }
+                return null;
+            });
+        }
+        return removed[0];
+    }
+
+    /**
+     * Whether a type keeps its versions: what its handling's durability says. One kept current-only — a lane's
+     * position, moving several times a second; a working key rewrapped, which must leave no copy under the old key —
+     * keeps its current value alone.
+     */
+    static boolean keepsHistory(TypeRegistration type) {
+        return type.handling() == null
+                || type.handling().durability() == cloud.jengu.dbo.core.api.Handling.Durability.VERSIONED;
+    }
+
     private void insertHistory(Connection c, String domain, UUID id, String type, long version,
             Instant at, byte[] payload, boolean deleted, String payloadVersion, byte[] chainHash,
             String shapeJson)
             throws SQLException {
+        if (!keepsHistory(registry.require(type))) {
+            return; // only its current value, as its handling says
+        }
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO %s_history (id, version_id, type, last_updated, payload, deleted, payload_version, chain_hash, shape, run)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?)"""

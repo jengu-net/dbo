@@ -606,6 +606,11 @@ public enum DboPromises implements Promise {
             + "substrate is answered within seconds: the door a run that is gone left open is "
             + "closed by the door that replaces it, and an ask sent to it is asked again of the "
             + "door now open rather than waited out."),
+    CORE_A_TYPE_KEPT_CURRENT_ONLY_KEEPS_NO_HISTORY("A type whose handling keeps its current value alone keeps "
+            + "no history: each version replaces the last, and versions kept before the store honoured it are let go "
+            + "a batch at a time — a lane's position moving several times a second, a secret rewrapped under a new "
+            + "key, leave no copy behind."),
+
     PROC_WHAT_THE_SUBSTRATE_KEEPS_OF_FINISHED_WORK_IS_BOUNDED("What the store's durable "
             + "substrate keeps of its finished work is bounded, whatever the store has done. "
             + "A door lets go of the generations it has spent, with everything each recorded, "

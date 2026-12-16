@@ -34,8 +34,11 @@ public final class LaneModel {
     }
 
     public static List<TypeRegistration> registrations() {
+        // Its current position alone: it moves several times a second, and each of its versions kept was a row
+        // of history a day per move, every one of them only ever superseded.
         return List.of(new TypeRegistration(TYPE, WorkModel.DOMAIN, IdentityClass.IDENTIFIER,
-                Set.of(KEY_SYSTEM), Handling.storeAuthored(), extractor(), List.of()));
+                Set.of(KEY_SYSTEM), new Handling(Handling.Authority.PLATFORM_RUNTIME, Handling.Mutability.FULL,
+                        Handling.Durability.CURRENT_ONLY, Handling.Travel.BACKUP_ONLY), extractor(), List.of()));
     }
 
     /** Peer, epoch and positions. Nothing about what travelled, and nothing about anybody. */

@@ -513,6 +513,11 @@ public final class PolicyObjectStore implements ObjectStore,
     }
 
     @Override
+    public int forgetHistoryNotKept(int max) {
+        return inner.forgetHistoryNotKept(max);
+    }
+
+    @Override
     public java.util.List<cloud.jengu.dbo.core.api.Held> inventory(String typeName,
             java.util.List<String> paths) {
         if (!answerableToTheAudience(typeName)) {

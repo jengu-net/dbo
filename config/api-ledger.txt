@@ -1192,6 +1192,7 @@ cloud.jengu.dbo.core.api.ObjectStore                                   count(clo
 cloud.jengu.dbo.core.api.ObjectStore                                   delete(String,String,Long):void
 cloud.jengu.dbo.core.api.ObjectStore                                   delete(String,String,Long,cloud.jengu.dbo.core.api.Handling.Authority):void
 cloud.jengu.dbo.core.api.ObjectStore                                   edgesOf(String,String):List
+cloud.jengu.dbo.core.api.ObjectStore                                   forgetHistoryNotKept(int):int
 cloud.jengu.dbo.core.api.ObjectStore                                   get(String,String):Optional
 cloud.jengu.dbo.core.api.ObjectStore                                   getByIdentifier(String,List):List
 cloud.jengu.dbo.core.api.ObjectStore                                   history(String,String):List
@@ -2848,6 +2849,7 @@ cloud.jengu.dbo.pdi.PdiObjectStore                                     delete(St
 cloud.jengu.dbo.pdi.PdiObjectStore                                     delete(String,String,Long,cloud.jengu.dbo.core.api.Handling.Authority):void
 cloud.jengu.dbo.pdi.PdiObjectStore                                     exportPerson(String,String,List):String
 cloud.jengu.dbo.pdi.PdiObjectStore                                     exportPerson(String,String,List,cloud.jengu.dbo.core.api.BlobStore):String
+cloud.jengu.dbo.pdi.PdiObjectStore                                     forgetHistoryNotKept(int):int
 cloud.jengu.dbo.pdi.PdiObjectStore                                     get(String,String):Optional
 cloud.jengu.dbo.pdi.PdiObjectStore                                     getByIdentifier(String,List):List
 cloud.jengu.dbo.pdi.PdiObjectStore                                     history(String,String):List
@@ -2982,6 +2984,7 @@ cloud.jengu.dbo.policy.PolicyObjectStore                               class
 cloud.jengu.dbo.policy.PolicyObjectStore                               count(cloud.jengu.dbo.core.api.Criteria):long
 cloud.jengu.dbo.policy.PolicyObjectStore                               delete(String,String,Long):void
 cloud.jengu.dbo.policy.PolicyObjectStore                               delete(String,String,Long,cloud.jengu.dbo.core.api.Handling.Authority):void
+cloud.jengu.dbo.policy.PolicyObjectStore                               forgetHistoryNotKept(int):int
 cloud.jengu.dbo.policy.PolicyObjectStore                               get(String,String):Optional
 cloud.jengu.dbo.policy.PolicyObjectStore                               getByIdentifier(String,List):List
 cloud.jengu.dbo.policy.PolicyObjectStore                               history(String,String):List
@@ -3177,6 +3180,7 @@ cloud.jengu.dbo.postgres.PgObjectStore                                 count(clo
 cloud.jengu.dbo.postgres.PgObjectStore                                 delete(String,String,Long):void
 cloud.jengu.dbo.postgres.PgObjectStore                                 delete(String,String,Long,cloud.jengu.dbo.core.api.Handling.Authority):void
 cloud.jengu.dbo.postgres.PgObjectStore                                 edgesOf(String,String):List
+cloud.jengu.dbo.postgres.PgObjectStore                                 forgetHistoryNotKept(int):int
 cloud.jengu.dbo.postgres.PgObjectStore                                 get(String,String):Optional
 cloud.jengu.dbo.postgres.PgObjectStore                                 getByIdentifier(String,List):List
 cloud.jengu.dbo.postgres.PgObjectStore                                 history(String,String):List
@@ -3346,6 +3350,7 @@ cloud.jengu.dbo.promises.DboPromises                                   CONT_IMPO
 cloud.jengu.dbo.promises.DboPromises                                   CONT_PRIVATE_DEPENDENCIES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   CORE_ATOMIC_TRANSACTION_BUNDLE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   CORE_A_SEPARABLE_DOMAIN_HAS_A_SCHEMA_OF_ITS_OWN:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   CORE_A_TYPE_KEPT_CURRENT_ONLY_KEEPS_NO_HISTORY:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   CORE_BATCH_ANSWERS_PER_ENTRY:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   CORE_CONDITIONAL_REFERENCES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   CORE_CONDITIONAL_UPSERT:cloud.jengu.dbo.promises.DboPromises

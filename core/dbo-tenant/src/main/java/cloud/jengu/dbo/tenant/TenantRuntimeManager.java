@@ -7162,11 +7162,16 @@ public final class TenantRuntimeManager implements AutoCloseable {
      */
     public int retentionRound() {
         int removed = 0;
-        for (String code : sweeps.keySet()) {
+        java.util.Set<String> codes = new java.util.LinkedHashSet<>(sweeps.keySet());
+        codes.addAll(runtimes.keySet());
+        for (String code : codes) {
             removed += retentionRound(code);
         }
         return removed;
     }
+
+    /** How many versions a round lets go of that a type keeping its current value alone should never have kept. */
+    static final int FORGET_AT_ONCE = 50_000;
 
     /**
      * The same for one tenant, which a caller waiting on one tenant's
@@ -7176,14 +7181,28 @@ public final class TenantRuntimeManager implements AutoCloseable {
      *         retention
      */
     public int retentionRound(String code) {
+        int forgotten = 0;
+        TenantRuntime runtime = runtimes.get(code);
+        if (runtime != null) {
+            try {
+                forgotten = runtime.engine().forgetHistoryNotKept(FORGET_AT_ONCE);
+                if (forgotten > 0) {
+                    LOG.info("tenant {}: let go of {} versions its current-only types should never have kept",
+                            code, forgotten);
+                }
+            } catch (RuntimeException failed) {
+                LOG.warn("tenant {}: could not let go of history its current-only types keep: {}", code,
+                        failed.toString());
+            }
+        }
         cloud.jengu.dbo.policy.RetentionSweep sweep = sweeps.get(code);
         if (sweep == null) {
-            return 0;
+            return forgotten;
         }
         try {
             int removed = sweep.sweepOnce();
             lastSwept.put(code, java.time.Instant.now());
-            return removed;
+            return removed + forgotten;
         } catch (RuntimeException failed) {
             LOG.warn("tenant {}: its retention sweep failed: {}", code, failed.toString());
             return 0;
