@@ -2585,8 +2585,9 @@ public enum DboPromises implements Promise {
     POL_THE_TRAIL_LEAVES_THE_STORE_ONLY_HANDED_OFF_TO_ITS_ARCHIVE("A tenant may declare an archive for its trail: "
             + "each day, once over, is written to a file there and the store keeps the file's digest and count; a "
             + "day's entries leave the store only once handed off and past the store's declared time, the trail "
-            + "saying so in one entry naming the file. A day not handed off, or holding more than its file, is never "
-            + "let go, and the archive's files are let go after their own time."),
+            + "saying so in one entry naming the file. A day that grew since is written again first, entries arriving "
+            + "for a day already let go go to a file of their own first, a day not handed off is never let go, and "
+            + "the archive's files are let go after their own time, never while the store holds their day."),
 
     POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
             + "on the trail, saying the rule and naming each record it removed, found by any of them as an "

@@ -86,6 +86,10 @@ class TheTrailLeavesTheStoreOnlyHandedOffIT {
         return ids;
     }
 
+    private static String sha256(Path file) throws Exception {
+        return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file)));
+    }
+
     private static List<String> lines(Path file) throws Exception {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(new GZIPInputStream(
                 Files.newInputStream(file)), StandardCharsets.UTF_8))) {
@@ -111,7 +115,7 @@ class TheTrailLeavesTheStoreOnlyHandedOffIT {
         AuditHandOff nowhere = new AuditHandOff(ds, "acme", unreachable.policies().auditArchive(), unreachable);
 
         assertThrows(RuntimeException.class, () -> nowhere.round(NOW), "a hand-off to nowhere said nothing");
-        assertEquals(0, nowhere.letGo(NOW, 1_000_000, new ArrayList<>()), "entries not handed off were let go");
+        assertEquals(0, nowhere.letGo(NOW, 1_000_000), "entries not handed off were let go");
         assertEquals(5, nowhere.count(threeAgo));
 
         PolicyObjectStore store = store(archives.resolve("kept").toString(), Duration.ofDays(5));
@@ -125,32 +129,46 @@ class TheTrailLeavesTheStoreOnlyHandedOffIT {
         assertEquals(3, handOff.count(yesterday), "a day within the store's time was let go");
         AuditHandOff.Handed handed = handOff.handed(threeAgo).orElseThrow();
         Path file = handOff.file(threeAgo);
-        assertEquals(file.toString(), handed.file());
-        assertEquals(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(file))),
-                handed.sha256(), "the store's digest is not the file's");
+        assertEquals(file.toString(), handed.file().file());
+        assertEquals(sha256(file), handed.file().sha256(), "the store's digest is not the file's");
         List<String> kept = lines(file);
         assertEquals(5, kept.size());
-        assertEquals(5, handed.entries());
+        assertEquals(5, handed.file().entries());
+        assertTrue(handed.letGo());
         for (String id : first) {
             assertTrue(kept.stream().anyMatch(line -> line.startsWith("{\"id\":\"" + id + "\"")
                     && line.contains("\"entry\":{") && line.contains("handed.test")), "the file lost " + id);
         }
-        List<StoredObject> said = engine.select(Criteria.of("AuditEntry").eq("targetId", cloud.jengu.dbo.core.api.EnvelopeValue.of(handed.id())).limit(10));
+        List<StoredObject> said = engine.select(Criteria.of("AuditEntry").eq("targetId",
+                cloud.jengu.dbo.core.api.EnvelopeValue.of(handed.id())).limit(10));
         assertTrue(said.stream().anyMatch(s -> new String(s.payload(), StandardCharsets.UTF_8)
                 .contains("audit-let-go")), "the letting go is not on the trail, naming the hand-off");
 
-        // Yesterday grows after it was handed off: it is held, whatever its time.
+        // Yesterday grows after it was handed off, as a site's entries do when it is back: written again first.
         entries(store, yesterday, 1);
-        List<LocalDate> heldBack = new ArrayList<>();
-        assertEquals(0, handOff.letGo(NOW.plus(Duration.ofDays(3)), 1_000_000, heldBack));
-        assertEquals(List.of(yesterday), heldBack);
-        assertEquals(4, handOff.count(yesterday), "a day holding more than its file was let go");
+        // And two arrive for a day already let go: a file of their own first.
+        List<String> late = entries(store, threeAgo, 2);
+        assertEquals(6, handOff.letGo(NOW.plus(Duration.ofDays(1)), 1_000_000));
+        assertEquals(0, handOff.count(yesterday));
+        assertEquals(0, handOff.count(threeAgo));
+        AuditHandOff.Handed grown = handOff.handed(yesterday).orElseThrow();
+        assertEquals(4, grown.file().entries(), "the grown day's file does not hold what was let go");
+        assertEquals(4, lines(handOff.file(yesterday)).size());
+        assertEquals(sha256(handOff.file(yesterday)), grown.file().sha256());
+        AuditHandOff.Handed again = handOff.handed(threeAgo).orElseThrow();
+        assertEquals(1, again.late().size());
+        assertEquals(5, lines(file).size(), "the day's own file was rewritten without what was let go before");
+        List<String> lateLines = lines(Path.of(again.late().getFirst().file()));
+        assertEquals(2, lateLines.size());
+        assertTrue(late.stream().allMatch(id -> lateLines.stream().anyMatch(l -> l.contains(id))));
 
         // Files go after their own time, never while the store still holds their day.
+        entries(store, twoAgo, 1);
         List<LocalDate> expired = handOff.expire(NOW.plus(Duration.ofDays(5)));
-        assertEquals(List.of(threeAgo, twoAgo), expired);
+        assertEquals(List.of(threeAgo, yesterday), expired);
         assertFalse(Files.exists(file));
+        assertFalse(Files.exists(Path.of(again.late().getFirst().file())), "a day's late file stayed");
         assertTrue(handOff.handed(threeAgo).orElseThrow().expired(), "the store's account does not say it went");
-        assertTrue(Files.exists(handOff.file(yesterday)), "a file went while the store held its day");
+        assertTrue(Files.exists(handOff.file(twoAgo)), "a file went while the store held its day");
     }
 }

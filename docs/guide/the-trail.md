@@ -58,7 +58,10 @@ its entries in the order they were stored, each with its chain hash. The store
 keeps its own account of the day (`AuditHandOff`: the file, its SHA-256 and how
 many entries it holds), and lets the day's entries go only once it is handed off
 and `keepInStore` is past, saying so on the trail in one entry naming the file.
-An archive that is away stops the letting go and loses nothing; a day found to
-hold more than its file is kept. The files are let go after `keepArchived`, or
+An entry is filed by when it happened, and a site's entries arrive when the
+site is back, so a day can grow after it was handed off: a day that grew is
+written again before it is let go, and entries arriving for a day already let go
+go to a file of their own (`<day>-late-<n>`) first. An archive that is away stops
+the letting go and loses nothing. The files are let go after `keepArchived`, or
 kept for good where it is not said, and never while the store still holds their
 day.

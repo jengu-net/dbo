@@ -7205,10 +7205,6 @@ public final class TenantRuntimeManager implements AutoCloseable {
                     LOG.info("tenant {}: its trail handed off {}, entries let go {}, archive files let go {}", code,
                             round.handedOff(), round.letGo(), round.expired());
                 }
-                if (!round.heldBack().isEmpty()) {
-                    LOG.warn("tenant {}: days of its trail hold more entries than their archive file, so none of "
-                            + "them is let go: {}", code, round.heldBack());
-                }
             } catch (RuntimeException failed) {
                 // An archive that is away stops the letting go and loses nothing; the next round tries again.
                 LOG.warn("tenant {}: its trail could not be handed off: {}", code, failed.toString());
