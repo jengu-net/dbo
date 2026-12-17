@@ -190,10 +190,9 @@ public final class RetentionSweep {
             throw new IllegalStateException("retention sweep failed for content '" + kind + "'",
                     e);
         }
-        for (String key : expired) {
-            auditSink.record("retention-remove", "Binary", key,
-                    "kind=" + kind + " keep=" + keep + (atAPlace ? " at a place" : ""));
-        }
+        // One act, one entry, naming each it removed: a kind kept a day lets go of thousands a day.
+        auditSink.recordAll("retention-remove", "Binary", expired,
+                "kind=" + kind + " keep=" + keep + (atAPlace ? " at a place" : ""));
         return expired.size();
     }
 

@@ -479,4 +479,40 @@ class PolicyIT {
             }
         }
     }
+
+    @Test
+    @Order(90)
+    @org.junit.jupiter.api.DisplayName("a pass over a kind of content past its window is one entry on the trail, "
+            + "naming each it removed")
+    @Proving(DboPromises.POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED)
+    void aPassOverContentIsOneEntryNamingEachItRemoved() throws Exception {
+        cloud.jengu.dbo.postgres.PgBlobStore blobs = new cloud.jengu.dbo.postgres.PgBlobStore(ds);
+        List<String> keys = List.of(blobs.put(new byte[] {1}, "text/plain", null, "swept-message"),
+                blobs.put(new byte[] {2}, "text/plain", null, "swept-message"),
+                blobs.put(new byte[] {3}, "text/plain", null, "swept-message"));
+        try (Connection c = ds.getConnection(); PreparedStatement ps = c.prepareStatement(
+                "UPDATE state.blob SET written_at = now() - interval '3 days' WHERE key = ANY(?)")) {
+            ps.setArray(1, c.createArrayOf("uuid", keys.stream().map(java.util.UUID::fromString).toArray()));
+            assertEquals(3, ps.executeUpdate());
+        }
+        TenantPolicies content = new TenantPolicies(TenantPolicies.AuditLevel.WRITES,
+                TenantPolicies.Discipline.STANDARD, Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of("swept-message", new TenantPolicies.ContentKind(java.time.Duration.ofDays(1),
+                        java.time.Duration.ofDays(1), false, false)));
+        PolicyObjectStore trail = new PolicyObjectStore(engine, content);
+        new RetentionSweep(ds, R4Personality.DOMAIN, content, trail, new cloud.jengu.dbo.work.Runs(engine))
+                .sweepOnce();
+
+        List<StoredObject> entries = new ArrayList<>();
+        for (String key : keys) {
+            entries.addAll(engine.select(Criteria.of("AuditEntry")
+                    .eq("interaction", EnvelopeValue.of("retention-remove"))
+                    .eq("targetId", EnvelopeValue.of(key))));
+        }
+        assertEquals(3, entries.size(), "not every file removed is found by its key");
+        assertEquals(1, entries.stream().map(StoredObject::id).distinct().count(),
+                "the files one pass removed are not named by one entry");
+        assertTrue(new String(entries.getFirst().payload(), StandardCharsets.UTF_8)
+                .contains("kind=swept-message"), "the entry does not say the rule");
+    }
 }
