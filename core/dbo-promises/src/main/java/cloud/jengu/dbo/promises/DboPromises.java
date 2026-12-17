@@ -2589,6 +2589,10 @@ public enum DboPromises implements Promise {
             + "for a day already let go go to a file of their own first, a day not handed off is never let go, and "
             + "the archive's files are let go after their own time, never while the store holds their day."),
 
+    POL_A_CONDITIONAL_WRITES_LOOKUP_IS_PART_OF_THE_WRITE("Finding which record a write lands on by what "
+            + "identifies it — update it, or create it — is part of that write, named by its entry on the trail, and "
+            + "never a read of its own; a lookup that returns what a record holds is a read, and recorded as one."),
+
     POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
             + "on the trail, saying the rule and naming each record it removed, found by any of them as an "
             + "entry about one record is: what the machinery let go of is proven record by record without "

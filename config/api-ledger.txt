@@ -1196,6 +1196,7 @@ cloud.jengu.dbo.core.api.ObjectStore                                   forgetHis
 cloud.jengu.dbo.core.api.ObjectStore                                   get(String,String):Optional
 cloud.jengu.dbo.core.api.ObjectStore                                   getByIdentifier(String,List):List
 cloud.jengu.dbo.core.api.ObjectStore                                   history(String,String):List
+cloud.jengu.dbo.core.api.ObjectStore                                   idsOf(String,List):List
 cloud.jengu.dbo.core.api.ObjectStore                                   interface
 cloud.jengu.dbo.core.api.ObjectStore                                   inventory(String,List):List
 cloud.jengu.dbo.core.api.ObjectStore                                   markHeldElsewhere(List):int
@@ -2853,6 +2854,7 @@ cloud.jengu.dbo.pdi.PdiObjectStore                                     forgetHis
 cloud.jengu.dbo.pdi.PdiObjectStore                                     get(String,String):Optional
 cloud.jengu.dbo.pdi.PdiObjectStore                                     getByIdentifier(String,List):List
 cloud.jengu.dbo.pdi.PdiObjectStore                                     history(String,String):List
+cloud.jengu.dbo.pdi.PdiObjectStore                                     idsOf(String,List):List
 cloud.jengu.dbo.pdi.PdiObjectStore                                     inventory(String,List):List
 cloud.jengu.dbo.pdi.PdiObjectStore                                     markHeldElsewhere(List):int
 cloud.jengu.dbo.pdi.PdiObjectStore                                     new(cloud.jengu.dbo.core.api.ObjectStore,cloud.jengu.dbo.pdi.PersonVault,cloud.jengu.dbo.pdi.PdiSpec)
@@ -3028,6 +3030,7 @@ cloud.jengu.dbo.policy.PolicyObjectStore                               forgetHis
 cloud.jengu.dbo.policy.PolicyObjectStore                               get(String,String):Optional
 cloud.jengu.dbo.policy.PolicyObjectStore                               getByIdentifier(String,List):List
 cloud.jengu.dbo.policy.PolicyObjectStore                               history(String,String):List
+cloud.jengu.dbo.policy.PolicyObjectStore                               idsOf(String,List):List
 cloud.jengu.dbo.policy.PolicyObjectStore                               inventory(String,List):List
 cloud.jengu.dbo.policy.PolicyObjectStore                               markHeldElsewhere(List):int
 cloud.jengu.dbo.policy.PolicyObjectStore                               new(cloud.jengu.dbo.core.api.ObjectStore,cloud.jengu.dbo.policy.TenantPolicies)
@@ -3479,6 +3482,7 @@ cloud.jengu.dbo.promises.DboPromises                                   POL_AN_EN
 cloud.jengu.dbo.promises.DboPromises                                   POL_APPEND_ONLY_DISCIPLINE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT_AS_RECORDS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_AUDIT_UNCONDITIONALLY_APPEND_ONLY:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   POL_A_CONDITIONAL_WRITES_LOOKUP_IS_PART_OF_THE_WRITE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_REMOVAL_NAMES_ITS_PROFILE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_RUNS_TRAIL_IS_CHAINED_FROM_THE_TASK:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED:cloud.jengu.dbo.promises.DboPromises

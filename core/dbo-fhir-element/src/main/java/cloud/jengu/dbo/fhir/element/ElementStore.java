@@ -767,14 +767,14 @@ public final class ElementStore implements FhirStoreFacade,
      * the failure a conditional reference is used to avoid.
      */
     java.util.Optional<String> identified(String typeName, String query) {
-        List<StoredObject> found = store.getByIdentifier(typeName,
-                java.util.List.of(identityOf(typeName, query)));
+        // Ids alone: resolving which record a conditional write lands on is part of the write, not a read of it.
+        List<String> found = store.idsOf(typeName, java.util.List.of(identityOf(typeName, query)));
         if (found.size() > 1) {
             throw new IllegalArgumentException("the reference '" + typeName + "?" + query
                     + "' matches " + found.size() + " records — which one is the writer's to "
                     + "say, and choosing here would attach this to the wrong one");
         }
-        return found.stream().findFirst().map(StoredObject::id);
+        return found.stream().findFirst();
     }
 
     /**

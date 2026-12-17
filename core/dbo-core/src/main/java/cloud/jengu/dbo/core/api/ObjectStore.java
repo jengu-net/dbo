@@ -85,6 +85,16 @@ public interface ObjectStore {
     /** OR-match across the given identifiers. */
     List<StoredObject> getByIdentifier(String typeName, List<Identifier> identifiers);
 
+    /**
+     * The ids of the records claiming these identities, and nothing of what they hold: what a conditional write
+     * resolves to decide whether it updates or creates. Not a read — no content leaves — so a store that records reads
+     * does not record it; the write it resolves for names the record on the trail.
+     */
+    default List<String> idsOf(String typeName, List<Identifier> identifiers) {
+        return getByIdentifier(typeName, identifiers).stream().filter(o -> !o.deleted()).map(StoredObject::id)
+                .toList();
+    }
+
     /** Tombstone delete: version row + outbox event; frees identity claims. */
     void delete(String typeName, String id, Long expectedVersion);
 

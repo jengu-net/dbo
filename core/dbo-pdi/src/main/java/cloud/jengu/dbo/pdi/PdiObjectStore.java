@@ -450,6 +450,14 @@ public final class PdiObjectStore implements ObjectStore {
     }
 
     @Override
+    public List<String> idsOf(String typeName, List<cloud.jengu.dbo.core.api.Identifier> identifiers) {
+        // A person's identifier is answered through the vault, as a read of them is; anything else by id alone.
+        return spec.isPersonType(typeName)
+                ? getByIdentifier(typeName, identifiers).stream().filter(o -> !o.deleted()).map(StoredObject::id).toList()
+                : inner.idsOf(typeName, identifiers);
+    }
+
+    @Override
     public int forgetHistoryNotKept(int max) {
         return inner.forgetHistoryNotKept(max);
     }

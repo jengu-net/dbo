@@ -419,6 +419,17 @@ public final class PolicyObjectStore implements ObjectStore,
         return criteria;
     }
 
+    /** The same reach as a read, and no entry: only ids leave, for the write that follows to name. */
+    @Override
+    public List<String> idsOf(String typeName, List<Identifier> identifiers) {
+        if (!answerableToTheAudience(typeName)) {
+            return List.of();
+        }
+        return inner.idsOf(typeName, identifiers).stream()
+                .filter(id -> withinReach(typeName, id) && heldWithin(typeName, id))
+                .toList();
+    }
+
     @Override
     public List<StoredObject> getByIdentifier(String typeName, List<Identifier> identifiers) {
         if (!answerableToTheAudience(typeName)) {
