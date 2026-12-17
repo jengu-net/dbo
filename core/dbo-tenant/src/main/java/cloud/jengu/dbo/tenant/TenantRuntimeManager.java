@@ -6252,7 +6252,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
                     new cloud.jengu.dbo.sync.ContentDependency(origin, java.util.Set.copyOf(records)),
                     feeds.records(), runtime.engine(), on, version.domain(),
                     version.payloadVersion(), CONVERTERS,
-                    "sync." + origin + "." + spec.code(), null, runtime.grain())));
+                    "sync." + origin + "." + spec.code(), null, runtime.grain())
+                    .fromItsTenantToAPlace()));
         }
         engines.add(withRuns(spec, new cloud.jengu.dbo.sync.ContentSyncEngine(
                 new cloud.jengu.dbo.sync.ContentDependency(origin,

@@ -377,7 +377,8 @@ public final class ContentSyncEngine {
         // NEVER ITS OWN RECORD BACK. A record this store wrote itself, handed upstream and sent down
         // again, would land as the upstream's copy — read-only to the store that wrote it. Its own
         // stays its own: the copy is passed over, whatever the upstream sent.
-        java.util.Set<String> own = ownAmong(declaredAll.stream().map(FeedItem::objectId).toList());
+        java.util.Set<String> own = toAPlace
+                ? ownAmong(declaredAll.stream().map(FeedItem::objectId).toList()) : java.util.Set.of();
         List<FeedItem> declared = declaredAll.stream().filter(item -> !own.contains(item.objectId())).toList();
         if (!applyTogether(declared)) {
             for (FeedItem item : declared) {
@@ -509,6 +510,20 @@ public final class ContentSyncEngine {
 
     private volatile boolean echoesForgotten;
 
+    /** Whether this is a place's records stream from its tenant: where a place's own records can come back. */
+    private volatile boolean toAPlace;
+
+    /**
+     * This stream as a place's records stream from its tenant: the one where the place's own records, handed home,
+     * could come back down. Here a copy of a record the place holds as its own is passed over, and the echoes taken
+     * in before are repaired. No other stream does either: a face's rows, taken from an image with the face root's own
+     * history, are copies whose first version this stream did not write either.
+     */
+    public ContentSyncEngine fromItsTenantToAPlace() {
+        this.toAPlace = true;
+        return this;
+    }
+
     /**
      * Once a stream: what this store wrote itself and was sent back before it was passed over is its
      * own again. A record whose first version a run of this store wrote — not this stream's apply —
@@ -536,7 +551,7 @@ public final class ContentSyncEngine {
     }
 
     private void forgetEchoesOnce() {
-        if (echoesForgotten) {
+        if (!toAPlace || echoesForgotten) {
             return;
         }
         echoesForgotten = true;

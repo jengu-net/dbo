@@ -4932,6 +4932,7 @@ cloud.jengu.dbo.sync.ContentSyncEngine                                 deadLette
 cloud.jengu.dbo.sync.ContentSyncEngine                                 degraded():boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 dependency():String
 cloud.jengu.dbo.sync.ContentSyncEngine                                 forgetEchoes():int
+cloud.jengu.dbo.sync.ContentSyncEngine                                 fromItsTenantToAPlace():cloud.jengu.dbo.sync.ContentSyncEngine
 cloud.jengu.dbo.sync.ContentSyncEngine                                 holdsAnything():boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 isStreamedOrigin(String):boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 letGo(cloud.jengu.dbo.work.Run,Instant):int

@@ -61,7 +61,7 @@ class APlaceKeepsItsOwnRecordAsItsOwnIT {
         TypeRegistration gadget = GadgetModel.registrations().getFirst();
         down = new ContentSyncEngine(new ContentDependency("tenant", Set.of("Gadget")),
                 new PgChangeFeed(tenantDs, GadgetModel.DOMAIN), place, placeDs, GadgetModel.DOMAIN,
-                gadget.payloadVersion(), List.of());
+                gadget.payloadVersion(), List.of()).fromItsTenantToAPlace();
     }
 
     private static PGSimpleDataSource ds(String url) {
@@ -132,7 +132,7 @@ class APlaceKeepsItsOwnRecordAsItsOwnIT {
         // The place comes up on a release that knows: its stream, with nothing new to read, repairs the echo.
         ContentSyncEngine restarted = new ContentSyncEngine(new ContentDependency("tenant", Set.of("Gadget")),
                 new PgChangeFeed(tenantDs, GadgetModel.DOMAIN), place, placeDs, GadgetModel.DOMAIN,
-                GadgetModel.registrations().getFirst().payloadVersion(), List.of());
+                GadgetModel.registrations().getFirst().payloadVersion(), List.of()).fromItsTenantToAPlace();
         assertEquals(0, restarted.syncOnce(100), "the stream had something to read; this proves nothing");
 
         assertTrue(!notedAsTheTenants(echoed.id()));
