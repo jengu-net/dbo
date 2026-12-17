@@ -309,9 +309,16 @@ public final class LaneVerbService {
                     ? place.fromTheFace().apply(chunk.items().stream()
                             .map(cloud.jengu.dbo.core.api.feed.FeedItem::objectId).toList())
                     : Set.of();
+            // A place is never sent back what it made itself: handed home, its record is the
+            // tenant's to keep, and sent back down it arrived as the tenant's copy — read-only on
+            // the place that wrote it. Asked once per chunk, of the credential's own.
+            Set<String> itsOwn = Place.RECORDS.equals(domain) && !chunk.items().isEmpty()
+                    ? place.madeBy().apply(grant.clientId(), chunk.items().stream()
+                            .map(cloud.jengu.dbo.core.api.feed.FeedItem::objectId).toList())
+                    : Set.of();
             List<cloud.jengu.dbo.core.api.feed.FeedItem> items = new java.util.ArrayList<>();
             for (cloud.jengu.dbo.core.api.feed.FeedItem item : chunk.items()) {
-                if (fromTheFace.contains(item.objectId())) {
+                if (fromTheFace.contains(item.objectId()) || itsOwn.contains(item.objectId())) {
                     continue;
                 }
                 // KEPT, though the feed was asked to narrow: a feed that

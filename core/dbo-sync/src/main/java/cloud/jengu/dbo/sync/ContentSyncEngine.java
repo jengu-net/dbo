@@ -368,9 +368,15 @@ public final class ContentSyncEngine {
         // an older release across a network, a transport that drops the
         // parameter — answers with everything, and nothing undeclared may be
         // applied whatever arrives (REQ-DBO-SYNC-DECLARED-ONLY).
-        List<FeedItem> declared = chunk.items().stream()
+        forgetEchoesOnce();
+        List<FeedItem> declaredAll = chunk.items().stream()
                 .filter(item -> dependency.declaredTypes().contains(item.typeName()))
                 .toList();
+        // NEVER ITS OWN RECORD BACK. A record this store wrote itself, handed upstream and sent down
+        // again, would land as the upstream's copy — read-only to the store that wrote it. Its own
+        // stays its own: the copy is passed over, whatever the upstream sent.
+        java.util.Set<String> own = ownAmong(declaredAll.stream().map(FeedItem::objectId).toList());
+        List<FeedItem> declared = declaredAll.stream().filter(item -> !own.contains(item.objectId())).toList();
         if (!applyTogether(declared)) {
             for (FeedItem item : declared) {
                 applyItem(item);
@@ -461,6 +467,78 @@ public final class ContentSyncEngine {
             }
         }
         return applied;
+    }
+
+    /**
+     * Of the objects named, those this store holds as its own: written here, with no stream's origin
+     * on them. Ids are minted once, so the same id arriving from upstream is the record this store
+     * wrote, come back.
+     */
+    java.util.Set<String> ownAmong(java.util.Collection<String> objectIds) {
+        java.util.Set<String> own = new java.util.HashSet<>();
+        List<java.util.UUID> asked = new ArrayList<>();
+        for (String id : objectIds) {
+            try {
+                asked.add(java.util.UUID.fromString(id));
+            } catch (IllegalArgumentException notMinted) {
+                // not an id a store mints: nothing of its own
+            }
+        }
+        if (asked.isEmpty()) {
+            return own;
+        }
+        String tables = cloud.jengu.dbo.core.api.Domains.tables(targetDomain);
+        try (Connection c = targetDs.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     SELECT d.id::text FROM %1$s_data d WHERE d.id = ANY(?)
+                       AND NOT EXISTS (SELECT 1 FROM %1$s_sync_origin o WHERE o.object_id = d.id)"""
+                     .formatted(tables))) {
+            ps.setArray(1, c.createArrayOf("uuid", asked.toArray()));
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    own.add(rs.getString(1));
+                }
+            }
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException("which records are this store's own could not be read", e);
+        }
+        return own;
+    }
+
+    private volatile boolean echoesForgotten;
+
+    /**
+     * Once a stream: what this store wrote itself and was sent back before it was passed over is its
+     * own again. A record whose first version a run of this store wrote — not this stream's apply —
+     * and which is noted as this stream's copy came back as an echo; the note goes, and the record is
+     * writable again by the store that made it.
+     *
+     * @return how many records were its own again
+     */
+    public int forgetEchoes() {
+        String tables = cloud.jengu.dbo.core.api.Domains.tables(targetDomain);
+        String history = cloud.jengu.dbo.core.api.Domains.historyTables(targetDomain) + "_history";
+        try (Connection c = targetDs.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     DELETE FROM %1$s_sync_origin o WHERE o.dependency = ? AND EXISTS (
+                       SELECT 1 FROM %2$s h WHERE h.id = o.object_id
+                         AND h.version_id = (SELECT min(version_id) FROM %2$s f WHERE f.id = o.object_id)
+                         AND h.run IS NOT NULL AND h.run NOT LIKE ?)"""
+                     .formatted(tables, history))) {
+            ps.setString(1, dependency.name());
+            ps.setString(2, PROCESS + "/%");
+            return ps.executeUpdate();
+        } catch (java.sql.SQLException e) {
+            throw new IllegalStateException("the echoes of this store's own records could not be forgotten", e);
+        }
+    }
+
+    private void forgetEchoesOnce() {
+        if (echoesForgotten) {
+            return;
+        }
+        echoesForgotten = true;
+        forgetEchoes();
     }
 
     private void applyItem(FeedItem item) {

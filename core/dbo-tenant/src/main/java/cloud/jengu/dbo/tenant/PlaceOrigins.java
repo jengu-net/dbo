@@ -39,4 +39,36 @@ final class PlaceOrigins {
                     + "be noted", e);
         }
     }
+
+    /** Of the records named, those this place made and handed home, as they were filed then. */
+    static java.util.Set<String> madeBy(DataSource ds, String domain, String place,
+            java.util.Collection<String> ids) {
+        java.util.Set<String> made = new java.util.HashSet<>();
+        java.util.List<UUID> asked = new java.util.ArrayList<>();
+        for (String id : ids) {
+            try {
+                asked.add(UUID.fromString(id));
+            } catch (IllegalArgumentException notOurs) {
+                // not an id this store mints: nothing a place made
+            }
+        }
+        if (asked.isEmpty()) {
+            return made;
+        }
+        try (Connection c = ds.getConnection();
+             PreparedStatement ps = c.prepareStatement("""
+                     SELECT object_id::text FROM %s_sync_origin WHERE dependency = ? AND object_id = ANY(?)"""
+                     .formatted(Domains.tables(domain)))) {
+            ps.setString(1, place);
+            ps.setArray(2, c.createArrayOf("uuid", asked.toArray()));
+            try (java.sql.ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    made.add(rs.getString(1));
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("which records " + place + " made could not be read", e);
+        }
+        return made;
+    }
 }

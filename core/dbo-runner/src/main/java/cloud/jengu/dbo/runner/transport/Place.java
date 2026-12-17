@@ -30,13 +30,35 @@ import java.util.Set;
  * @param authorisation   what the tenant authorised of its register, the one record it
  *                        hands its places of all it authors, or null for a tenant that
  *                        hands none
+ * @param madeBy          of the objects named, those the place named made itself and handed
+ *                        home: what that place is never sent back on the records feed. Sent
+ *                        back, its own record arrived as the tenant's copy, which the place
+ *                        may not change
  */
 public record Place(ChangeFeed records, ChangeFeed definitions, Set<String> readableRecords,
         GrainCodec grain, java.util.function.Supplier<String> declaration,
         java.util.function.Function<java.util.Collection<String>, Set<String>> fromTheFace,
         java.util.function.Function<String, Trail> trailOf,
         java.util.function.Function<String, Handover> workOf,
-        ChangeFeed authorisation) {
+        ChangeFeed authorisation,
+        java.util.function.BiFunction<String, java.util.Collection<String>, Set<String>> madeBy) {
+
+    /** A tenant that keeps no account of which place made what. */
+    public Place(ChangeFeed records, ChangeFeed definitions, Set<String> readableRecords,
+            GrainCodec grain, java.util.function.Supplier<String> declaration,
+            java.util.function.Function<java.util.Collection<String>, Set<String>> fromTheFace,
+            java.util.function.Function<String, Trail> trailOf,
+            java.util.function.Function<String, Handover> workOf,
+            ChangeFeed authorisation) {
+        this(records, definitions, readableRecords, grain, declaration, fromTheFace, trailOf, workOf,
+                authorisation, null);
+    }
+
+    /** The same place, knowing which place made what it holds. */
+    public Place madeBy(java.util.function.BiFunction<String, java.util.Collection<String>, Set<String>> made) {
+        return new Place(records, definitions, readableRecords, grain, declaration, fromTheFace, trailOf, workOf,
+                authorisation, made);
+    }
 
     /** A tenant that hands its places no authorisation. */
     public Place(ChangeFeed records, ChangeFeed definitions, Set<String> readableRecords,
@@ -79,6 +101,7 @@ public record Place(ChangeFeed records, ChangeFeed definitions, Set<String> read
 
     public Place {
         readableRecords = Set.copyOf(readableRecords);
+        madeBy = madeBy == null ? (place, ids) -> Set.of() : madeBy;
     }
 
     /**

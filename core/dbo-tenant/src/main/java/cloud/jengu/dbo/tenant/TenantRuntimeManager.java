@@ -6085,7 +6085,12 @@ public final class TenantRuntimeManager implements AutoCloseable {
                 // The one record of all it authors a place acts on.
                 new AuthorisationFeed(() -> authorisationsOf(serving).current(),
                         authorisationHanded.computeIfAbsent(code,
-                                tenant -> new ConcurrentHashMap<>()))));
+                                tenant -> new ConcurrentHashMap<>())))
+                // What each place made, as its records were filed when it handed them home: never
+                // sent back to it, where it would arrive as this tenant's copy of its own record.
+                .madeBy((participant, ids) -> tenantDataSources.get(code) == null ? java.util.Set.of()
+                        : PlaceOrigins.madeBy(tenantDataSources.get(code),
+                                versions.require(serving.spec().face()).domain(), participant, ids)));
     }
 
     /**

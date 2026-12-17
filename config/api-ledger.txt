@@ -3743,6 +3743,7 @@ cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PL
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_HOLDS_ITS_LINE_FOR_CALLS_AGAIN_AFTER_IT_DROPS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_HOLDS_WHAT_ITS_TENANT_AUTHORISED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_IS_DECLARED_AS_ITS_ORIGIN_IS:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_IS_NEVER_SENT_BACK_ITS_OWN_RECORD:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_KEEPS_ITS_FINISHED_WORK_ONLY_AS_LONG_AS_DECLARED_ONCE_ITS_TENANT_HAS_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_LEAVES_HANDING_WORK_OVER_TO_ITS_ORIGIN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   SYNC_A_PLACE_LEAVES_ITS_OWNERS_CONFIGURATION_TO_ITS_ORIGIN:cloud.jengu.dbo.promises.DboPromises
@@ -4601,11 +4602,14 @@ cloud.jengu.dbo.runner.transport.Place                                 equals(Ob
 cloud.jengu.dbo.runner.transport.Place                                 fromTheFace():Function
 cloud.jengu.dbo.runner.transport.Place                                 grain():cloud.jengu.dbo.core.face.GrainCodec
 cloud.jengu.dbo.runner.transport.Place                                 hashCode():int
+cloud.jengu.dbo.runner.transport.Place                                 madeBy():BiFunction
+cloud.jengu.dbo.runner.transport.Place                                 madeBy(BiFunction):cloud.jengu.dbo.runner.transport.Place
 cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec)
 cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec,Supplier,Function)
 cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec,Supplier,Function,Function)
 cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec,Supplier,Function,Function,Function)
 cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec,Supplier,Function,Function,Function,cloud.jengu.dbo.core.api.feed.ChangeFeed)
+cloud.jengu.dbo.runner.transport.Place                                 new(cloud.jengu.dbo.core.api.feed.ChangeFeed,cloud.jengu.dbo.core.api.feed.ChangeFeed,Set,cloud.jengu.dbo.core.face.GrainCodec,Supplier,Function,Function,Function,cloud.jengu.dbo.core.api.feed.ChangeFeed,BiFunction)
 cloud.jengu.dbo.runner.transport.Place                                 readableRecords():Set
 cloud.jengu.dbo.runner.transport.Place                                 record
 cloud.jengu.dbo.runner.transport.Place                                 records():cloud.jengu.dbo.core.api.feed.ChangeFeed
@@ -4927,6 +4931,7 @@ cloud.jengu.dbo.sync.ContentSyncEngine                                 class
 cloud.jengu.dbo.sync.ContentSyncEngine                                 deadLetters():List
 cloud.jengu.dbo.sync.ContentSyncEngine                                 degraded():boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 dependency():String
+cloud.jengu.dbo.sync.ContentSyncEngine                                 forgetEchoes():int
 cloud.jengu.dbo.sync.ContentSyncEngine                                 holdsAnything():boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 isStreamedOrigin(String):boolean
 cloud.jengu.dbo.sync.ContentSyncEngine                                 letGo(cloud.jengu.dbo.work.Run,Instant):int

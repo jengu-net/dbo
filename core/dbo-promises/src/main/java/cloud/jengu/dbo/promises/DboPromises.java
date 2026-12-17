@@ -3434,6 +3434,10 @@ public enum DboPromises implements Promise {
             + "current, and it comes back when the tenant's record goes. A search can ask "
             + "for the upstream's copies — from one dependency, or any — or for the tenant's "
             + "own."),
+    SYNC_A_PLACE_IS_NEVER_SENT_BACK_ITS_OWN_RECORD("A record a place made and handed home is the "
+            + "place's own: its tenant never sends it back down, and a place never takes a copy of a record "
+            + "it holds as its own, so the place can change it ever after. One sent back before was taken "
+            + "as the tenant's copy — read-only on the place that wrote it — and is the place's own again."),
     SYNC_A_SITE_HANDS_HOME_ONLY_WHAT_IS_ITS_OWN(
             "What a site's run wrote comes home naming other records by what they say, never "
             + "by an id only the site's store minted: a reference to a record the tenant holds "

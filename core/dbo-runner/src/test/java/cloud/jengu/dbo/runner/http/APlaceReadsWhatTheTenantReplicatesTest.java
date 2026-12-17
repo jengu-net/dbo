@@ -121,6 +121,23 @@ class APlaceReadsWhatTheTenantReplicatesTest {
         assertThrows(UnsupportedOperationException.class, () -> siteA.read(null, 1));
     }
 
+    @Test
+    @DisplayName("a place is never sent back a record it made itself and handed home; another place is")
+    @Proving(DboPromises.SYNC_A_PLACE_IS_NEVER_SENT_BACK_ITS_OWN_RECORD)
+    void aPlaceIsNeverSentBackItsOwnRecord() throws Exception {
+        Tenant tenant = new Tenant();
+        tenant.made.put("site-a", Set.of("Organization-1"));
+
+        List<FeedItem> toTheMaker = tenant.laneFor("site-a").placeFeed(Place.RECORDS).readFor("ignored", 50,
+                FeedSelection.ofTypes(Set.of("Organization"))).items();
+        List<FeedItem> toAnother = tenant.laneFor("site-b").placeFeed(Place.RECORDS).readFor("ignored", 50,
+                FeedSelection.ofTypes(Set.of("Organization"))).items();
+
+        assertEquals(List.of(), toTheMaker, "the place that made it was sent it back");
+        assertEquals(List.of("Organization-1"), toAnother.stream().map(FeedItem::objectId).toList(),
+                "another place was not sent what the first made");
+    }
+
     /**
      * A tenant with a records feed, a definitions feed and a grain, behind a
      * lane door whose tokens are the participants' names. {@code site-a} and
@@ -144,6 +161,9 @@ class APlaceReadsWhatTheTenantReplicatesTest {
 
         /** Whether this tenant hands its places what it authorised. */
         volatile boolean handsNoAuthorisation;
+
+        /** Which place made which of the tenant's records, as it filed them when they were handed home. */
+        final Map<String, Set<String>> made = new ConcurrentHashMap<>();
 
         private final GrainCodec grain = new GrainCodec() {
             @Override
@@ -179,7 +199,10 @@ class APlaceReadsWhatTheTenantReplicatesTest {
                     },
                     () -> Optional.of(new Place(records, definitions, Set.of("Organization"),
                             grain, () -> null, ids -> Set.of(), null, null,
-                            handsNoAuthorisation ? null : authorisation)));
+                            handsNoAuthorisation ? null : authorisation)
+                            .madeBy((place, ids) -> ids.stream()
+                                    .filter(made.getOrDefault(place, Set.of())::contains)
+                                    .collect(java.util.stream.Collectors.toSet()))));
             com.sun.net.httpserver.HttpServer server =
                     com.sun.net.httpserver.HttpServer.create(new InetSocketAddress(0), 0);
             server.createContext("/work", new LaneHandler("/work", verbs));
