@@ -328,6 +328,9 @@ public final class ContentSyncEngine {
     }
 
     private int syncOnceHoldingTheStream(int chunkSize) {
+        // First, whatever the upstream has to say: a stream that now leaves out this store's own
+        // records may have nothing more to send, and the echoes it took in before are repaired anyway.
+        forgetEchoesOnce();
         // Asked for rather than filtered afterwards. What the upstream sends
         // is what this dependency declared and, where its filter is derived,
         // the canonicals it names — so the work of reading, moving and parsing
@@ -368,7 +371,6 @@ public final class ContentSyncEngine {
         // an older release across a network, a transport that drops the
         // parameter — answers with everything, and nothing undeclared may be
         // applied whatever arrives (REQ-DBO-SYNC-DECLARED-ONLY).
-        forgetEchoesOnce();
         List<FeedItem> declaredAll = chunk.items().stream()
                 .filter(item -> dependency.declaredTypes().contains(item.typeName()))
                 .toList();

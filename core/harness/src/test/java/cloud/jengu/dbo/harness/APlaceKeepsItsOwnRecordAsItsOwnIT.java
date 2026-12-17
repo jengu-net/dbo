@@ -113,8 +113,12 @@ class APlaceKeepsItsOwnRecordAsItsOwnIT {
                     "the place could not change its own record");
         }
 
-        // An echo an older release took in: the place's own record noted as the tenant's copy.
-        PutResult echoed = madeOnThePlaceAndHandedHome("w-2");
+        // An echo an older release took in: the place's own record noted as the tenant's copy — and nothing more
+        // to come down, as a tenant that now leaves the place's own out of its feed sends nothing of it.
+        PutResult echoed;
+        try (Caller.InRun run = Caller.writingFor("lab.report.return/change/w-2")) {
+            echoed = place.put(PutRequest.create("Gadget", gadget("w-2", "waiting")));
+        }
         try (Connection c = placeDs.getConnection(); var ps = c.prepareStatement("INSERT INTO "
                 + Domains.tables(GadgetModel.DOMAIN) + "_sync_origin (object_id, dependency, type, source_version_id, "
                 + "applied_payload_version, synced_at) VALUES (?::uuid, 'tenant', 'Gadget', 1, NULL, now())")) {
@@ -125,7 +129,11 @@ class APlaceKeepsItsOwnRecordAsItsOwnIT {
                 () -> place.put(new PutRequest("Gadget", echoed.id(), 1L, gadget("w-2", "refused"))),
                 "the echo was not read-only, so this proves nothing");
 
-        assertEquals(1, down.forgetEchoes(), "not the echo alone forgotten");
+        // The place comes up on a release that knows: its stream, with nothing new to read, repairs the echo.
+        ContentSyncEngine restarted = new ContentSyncEngine(new ContentDependency("tenant", Set.of("Gadget")),
+                new PgChangeFeed(tenantDs, GadgetModel.DOMAIN), place, placeDs, GadgetModel.DOMAIN,
+                GadgetModel.registrations().getFirst().payloadVersion(), List.of());
+        assertEquals(0, restarted.syncOnce(100), "the stream had something to read; this proves nothing");
 
         assertTrue(!notedAsTheTenants(echoed.id()));
         assertTrue(notedAsTheTenants(theTenants.id()), "a copy that is the tenant's lost its origin");
