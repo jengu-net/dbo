@@ -142,4 +142,34 @@ class APlaceKeepsItsOwnRecordAsItsOwnIT {
                     "the place's record was not its own again");
         }
     }
+
+    @Test
+    @DisplayName("an echo an older release wrote over a place's own record is repaired: its own again, and the "
+            + "version the stream wrote held by the tenant, not kept as the place's alone for good")
+    @Proving(DboPromises.SYNC_A_PLACE_IS_NEVER_SENT_BACK_ITS_OWN_RECORD)
+    void anEchoIsRepairedAndWhatCameBackIsHeldByTheTenant() throws Exception {
+        PutResult own = madeOnThePlaceAndHandedHome("w-3");
+        String gadget = GadgetModel.registrations().getFirst().payloadVersion();
+        // An older release: no guard on its stream, which writes the tenant's copy over the place's own record.
+        new ContentSyncEngine(new ContentDependency("tenant", Set.of("Gadget")),
+                new PgChangeFeed(tenantDs, GadgetModel.DOMAIN), place, placeDs, GadgetModel.DOMAIN, gadget,
+                List.of(), "older-release").withRuns(new cloud.jengu.dbo.work.Runs(place)).syncOnce(100);
+        long echoed = place.get("Gadget", own.id()).orElseThrow().versionId();
+        assertTrue(echoed > 1, "no echo was written, so this proves nothing");
+        assertTrue(notedAsTheTenants(own.id()), "the echo was not noted as the tenant's, so this proves nothing");
+
+        new ContentSyncEngine(new ContentDependency("tenant", Set.of("Gadget")),
+                new PgChangeFeed(tenantDs, GadgetModel.DOMAIN), place, placeDs, GadgetModel.DOMAIN, gadget,
+                List.of(), "this-release").withRuns(new cloud.jengu.dbo.work.Runs(place)).fromItsTenantToAPlace()
+                .syncOnce(100);
+
+        assertTrue(!notedAsTheTenants(own.id()), "the place's record is not its own again");
+        try (Connection c = placeDs.getConnection(); var ps = c.prepareStatement("SELECT max(version_id) FROM "
+                + Domains.tables(GadgetModel.DOMAIN) + "_held_elsewhere WHERE object_id = ?::uuid")) {
+            ps.setString(1, own.id());
+            var rs = ps.executeQuery();
+            assertTrue(rs.next());
+            assertEquals(echoed, rs.getLong(1), "the version that came back is not held by the tenant");
+        }
+    }
 }

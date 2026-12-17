@@ -535,19 +535,44 @@ public final class ContentSyncEngine {
     public int forgetEchoes() {
         String tables = cloud.jengu.dbo.core.api.Domains.tables(targetDomain);
         String history = cloud.jengu.dbo.core.api.Domains.historyTables(targetDomain) + "_history";
-        try (Connection c = targetDs.getConnection();
-             PreparedStatement ps = c.prepareStatement("""
-                     DELETE FROM %1$s_sync_origin o WHERE o.dependency = ? AND EXISTS (
-                       SELECT 1 FROM %2$s h WHERE h.id = o.object_id
-                         AND h.version_id = (SELECT min(version_id) FROM %2$s f WHERE f.id = o.object_id)
-                         AND h.run IS NOT NULL AND h.run NOT LIKE ?)"""
-                     .formatted(tables, history))) {
-            ps.setString(1, dependency.name());
-            ps.setString(2, PROCESS + "/%");
-            return ps.executeUpdate();
+        int forgotten;
+        List<cloud.jengu.dbo.core.api.HeldElsewhere> held = new ArrayList<>();
+        try (Connection c = targetDs.getConnection()) {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    DELETE FROM %1$s_sync_origin o WHERE o.dependency = ? AND EXISTS (
+                      SELECT 1 FROM %2$s h WHERE h.id = o.object_id
+                        AND h.version_id = (SELECT min(version_id) FROM %2$s f WHERE f.id = o.object_id)
+                        AND h.run IS NOT NULL AND h.run NOT LIKE ?)"""
+                    .formatted(tables, history))) {
+                ps.setString(1, dependency.name());
+                ps.setString(2, PROCESS + "/%");
+                forgotten = ps.executeUpdate();
+            }
+            // What came back is what the upstream holds: the version a stream wrote over the store's own record is
+            // the upstream's, so it is held there, and the store does not keep it as its alone for good.
+            try (PreparedStatement ps = c.prepareStatement("""
+                    SELECT d.type, d.id::text, d.version_id FROM %1$s_data d
+                      JOIN %2$s h ON h.id = d.id AND h.version_id = d.version_id
+                     WHERE h.run = ?
+                       AND NOT EXISTS (SELECT 1 FROM %1$s_sync_origin o WHERE o.object_id = d.id)
+                       AND NOT EXISTS (SELECT 1 FROM %1$s_held_elsewhere m
+                                        WHERE m.object_id = d.id AND m.version_id >= d.version_id)"""
+                    .formatted(tables, history))) {
+                ps.setString(1, PROCESS + "/" + STEP + "/" + scope());
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        held.add(new cloud.jengu.dbo.core.api.HeldElsewhere(rs.getString(1), rs.getString(2),
+                                rs.getLong(3), dependency.name()));
+                    }
+                }
+            }
         } catch (java.sql.SQLException e) {
             throw new IllegalStateException("the echoes of this store's own records could not be forgotten", e);
         }
+        for (int from = 0; from < held.size(); from += 1_000) {
+            targetStore.markHeldElsewhere(held.subList(from, Math.min(held.size(), from + 1_000)));
+        }
+        return forgotten;
     }
 
     private void forgetEchoesOnce() {
