@@ -353,7 +353,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
     private volatile cloud.jengu.dbo.auth.IdentityHub identityHub;
     private final Map<String, javax.sql.DataSource> tenantDataSources = new ConcurrentHashMap<>();
     /** Each tenant's trail handed to the archive it declares, before it leaves the store. */
-    private final Map<String, cloud.jengu.dbo.policy.AuditHandOff> auditHandOffs = new ConcurrentHashMap<>();
+    private final Map<String, java.util.List<cloud.jengu.dbo.policy.HandOff>> auditHandOffs =
+            new ConcurrentHashMap<>();
 
     /**
      * Where the operator keeps the images faces were cut into, or null when it
@@ -7203,13 +7204,13 @@ public final class TenantRuntimeManager implements AutoCloseable {
                         failed.toString());
             }
         }
-        cloud.jengu.dbo.policy.AuditHandOff handOff = auditHandOffs.get(code);
-        if (handOff != null) {
+        for (cloud.jengu.dbo.policy.HandOff handOff : auditHandOffs.getOrDefault(code, java.util.List.of())) {
             try {
-                cloud.jengu.dbo.policy.AuditHandOff.Round round = handOff.round(java.time.Instant.now());
+                cloud.jengu.dbo.policy.HandOff.Round round = handOff.round(java.time.Instant.now());
                 if (!round.handedOff().isEmpty() || round.letGo() > 0 || !round.expired().isEmpty()) {
-                    LOG.info("tenant {}: its trail handed off {}, entries let go {}, archive files let go {}", code,
-                            round.handedOff(), round.letGo(), round.expired());
+                    LOG.info("tenant {}: its {} handed off {}, let go {}, archive files let go {}", code,
+                            handOff.kind().name().toLowerCase(java.util.Locale.ROOT), round.handedOff(),
+                            round.letGo(), round.expired());
                 }
             } catch (RuntimeException failed) {
                 // An archive that is away stops the letting go and loses nothing; the next round tries again.
@@ -7611,11 +7612,22 @@ public final class TenantRuntimeManager implements AutoCloseable {
         runStores.put(spec.code(), engine);
         cloud.jengu.dbo.policy.PolicyObjectStore policyStore =
                 new cloud.jengu.dbo.policy.PolicyObjectStore(engine, policiesOf(spec));
-        if (spec.policies().auditArchive() != null) {
-            auditHandOffs.put(spec.code(), new cloud.jengu.dbo.policy.AuditHandOff(db.dataSource(), spec.code(),
+        // Handed off where the tenant keeps its work, never on a place: a place hands its trail and runs home,
+        // and the tenant archives them.
+        java.util.List<cloud.jengu.dbo.policy.HandOff> handOffs = new java.util.ArrayList<>();
+        if (!places.contains(spec.code()) && spec.policies().auditArchive() != null) {
+            handOffs.add(new cloud.jengu.dbo.policy.HandOff(db.dataSource(), spec.code(),
                     spec.policies().auditArchive(), policyStore));
-        } else {
+        }
+        if (!places.contains(spec.code()) && spec.policies().runArchive() != null) {
+            handOffs.add(new cloud.jengu.dbo.policy.HandOff(db.dataSource(), spec.code(),
+                    spec.policies().runArchive(), policyStore, cloud.jengu.dbo.policy.HandOff.Kind.RUNS,
+                    () -> new cloud.jengu.dbo.work.Runs(engine).namedByOpenWork()));
+        }
+        if (handOffs.isEmpty()) {
             auditHandOffs.remove(spec.code());
+        } else {
+            auditHandOffs.put(spec.code(), handOffs);
         }
         if (!spec.policies().retention().isEmpty() || !spec.policies().content().isEmpty()) {
             cloud.jengu.dbo.policy.RetentionSweep sweep = new cloud.jengu.dbo.policy.RetentionSweep(

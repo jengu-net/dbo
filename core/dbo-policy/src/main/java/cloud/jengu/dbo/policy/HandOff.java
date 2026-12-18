@@ -36,7 +36,8 @@ import java.util.UUID;
 import java.util.zip.GZIPOutputStream;
 
 /**
- * The tenant's trail handed to its archive before it leaves the store.
+ * What a tenant keeps in its store a while and then hands to its archive before it leaves: its trail, and its
+ * finished runs.
  *
  * <p>An entry is written once and never altered; the one way it leaves the store is this. Each day of the trail,
  * once it is over, is written to a file in the tenant's archive — its entries in the order they happened, each with
@@ -50,7 +51,7 @@ import java.util.zip.GZIPOutputStream;
  * not handed off is never let go: an archive that is away stops the letting go and loses nothing. The archive's files
  * are let go after their own time, never while the store still holds their day.
  */
-public final class AuditHandOff {
+public final class HandOff {
 
     /** How long after a day ends it is handed off: what was being written at midnight has been stored. */
     static final Duration SETTLED = Duration.ofHours(1);
@@ -64,17 +65,83 @@ public final class AuditHandOff {
     private static final int BATCH = 10_000;
     private static final String SUFFIX = ".jsonl.gz";
 
+    /**
+     * What is handed off: its domain, its type, the word its files and accounts go by, and which of its records may
+     * leave — every entry of the trail; of the runs, only one that is over, that open work does not name, and none of
+     * whose parts is still open.
+     */
+    public enum Kind {
+        TRAIL(AuditModel.DOMAIN, "AuditEntry", "audit", ""),
+        RUNS(cloud.jengu.dbo.work.WorkModel.DOMAIN, cloud.jengu.dbo.work.WorkModel.TYPE, "runs", "Run/");
+
+        final String domain;
+        final String type;
+        final String word;
+        final String accountPrefix;
+
+        Kind(String domain, String type, String word, String accountPrefix) {
+            this.domain = domain;
+            this.type = type;
+            this.word = word;
+            this.accountPrefix = accountPrefix;
+        }
+    }
+
+    /** The statuses a run is over in, as its envelope holds them. */
+    private static final String OVER = "('completed','failed','cancelled','rejected')";
+
     private final DataSource dataSource;
     private final String tenant;
     private final TenantPolicies.AuditArchive archive;
     private final PolicyObjectStore store;
+    private final Kind kind;
+    private final java.util.function.Supplier<java.util.Set<String>> needed;
+    private java.util.Set<String> neededNow = java.util.Set.of();
 
-    public AuditHandOff(DataSource dataSource, String tenant, TenantPolicies.AuditArchive archive,
+    /** The tenant's trail. */
+    public HandOff(DataSource dataSource, String tenant, TenantPolicies.AuditArchive archive,
             PolicyObjectStore store) {
+        this(dataSource, tenant, archive, store, Kind.TRAIL, java.util.Set::of);
+    }
+
+    /**
+     * @param needed for runs, the ids of those open work still names, asked once a round; never let go
+     */
+    public HandOff(DataSource dataSource, String tenant, TenantPolicies.AuditArchive archive,
+            PolicyObjectStore store, Kind kind, java.util.function.Supplier<java.util.Set<String>> needed) {
         this.dataSource = dataSource;
         this.tenant = tenant;
         this.archive = archive;
         this.store = store;
+        this.kind = kind;
+        this.needed = needed;
+    }
+
+    /** What this hands off. */
+    public Kind kind() {
+        return kind;
+    }
+
+    /** Which of the kind's records may leave, of the rows named {@code d}; its parameter, if any, bound last. */
+    private String eligible() {
+        if (kind != Kind.RUNS) {
+            return "";
+        }
+        return " " + """
+                 AND (d.envelope->'status'->0->>'v') IN %1$s AND NOT (d.id::text = ANY(?))
+                 AND NOT EXISTS (SELECT 1 FROM %2$s_data c WHERE c.type = d.type
+                   AND c.envelope @> jsonb_build_object('parent', jsonb_build_array(jsonb_build_object('t', 'str',
+                       'v', d.envelope->'key'->0->>'v')))
+                   AND coalesce(c.envelope->'status'->0->>'v', '') NOT IN %1$s)"""
+                .formatted(OVER, Domains.tables(kind.domain)).replace('\n', ' ');
+    }
+
+    /** Binds what {@link #eligible} asks, at this position; the next position. */
+    private int bindEligible(Connection c, PreparedStatement ps, int at) throws SQLException {
+        if (kind == Kind.RUNS) {
+            ps.setArray(at++, c.createArrayOf("text", neededNow.toArray()));
+        }
+        return at;
     }
 
     /** What one round did: the days handed off, the entries let go, and the days whose files were let go. */
@@ -103,6 +170,9 @@ public final class AuditHandOff {
 
     /** Hands off what is due, lets go of what is handed off and past the store's time, and of expired files. */
     public Round round(Instant now) {
+        neededNow = kind == Kind.RUNS ? needed.get().stream()
+                .map(ref -> ref.substring(ref.indexOf('/') + 1)).collect(java.util.stream.Collectors.toSet())
+                : java.util.Set.of();
         List<LocalDate> handed = handOff(now, DAYS_AT_ONCE);
         long letGo = letGo(now, LET_GO_AT_ONCE);
         return new Round(handed, letGo, expire(now));
@@ -118,7 +188,8 @@ public final class AuditHandOff {
                 continue;
             }
             Part file = write(day, file(day));
-            store.put(PutRequest.create(AuditModel.HAND_OFF, json(day, file, List.of(), false, false)));
+            store.put(PutRequest.create(AuditModel.HAND_OFF, json(kind.accountPrefix + day, file, List.of(), false,
+                    false)));
             done.add(day);
         }
         return done;
@@ -127,8 +198,8 @@ public final class AuditHandOff {
     /** The store's account of a day handed off, where there is one. */
     public Optional<Handed> handed(LocalDate day) {
         List<StoredObject> found = store.getByIdentifier(AuditModel.HAND_OFF,
-                List.of(new Identifier(AuditModel.HAND_OFF_SYSTEM, day.toString())));
-        return found.stream().filter(s -> !s.deleted()).findFirst().map(AuditHandOff::handed);
+                List.of(new Identifier(AuditModel.HAND_OFF_SYSTEM, kind.accountPrefix + day)));
+        return found.stream().filter(s -> !s.deleted()).findFirst().map(HandOff::handed);
     }
 
     private static Handed handed(StoredObject stored) {
@@ -137,7 +208,8 @@ public final class AuditHandOff {
         if (n.get("late") instanceof List<?> parts) {
             parts.forEach(p -> late.add(part((Map<?, ?>) p)));
         }
-        return new Handed(stored.id(), stored.versionId(), LocalDate.parse(String.valueOf(n.get("day"))), part(n),
+        String day = String.valueOf(n.get("day"));
+        return new Handed(stored.id(), stored.versionId(), LocalDate.parse(day.substring(day.indexOf('/') + 1)), part(n),
                 late, Boolean.TRUE.equals(n.get("letGo")), Boolean.TRUE.equals(n.get("expired")));
     }
 
@@ -146,7 +218,7 @@ public final class AuditHandOff {
                 Long.parseLong(String.valueOf(n.get("entries"))));
     }
 
-    private static byte[] json(LocalDate day, Part file, List<Part> late, boolean letGo, boolean expired) {
+    private static byte[] json(String day, Part file, List<Part> late, boolean letGo, boolean expired) {
         StringBuilder json = new StringBuilder("{\"day\":\"").append(day).append("\",").append(fields(file))
                 .append(",\"late\":[");
         for (int i = 0; i < late.size(); i++) {
@@ -163,18 +235,18 @@ public final class AuditHandOff {
 
     private void update(Handed handed, Part file, List<Part> late, boolean letGo, boolean expired) {
         store.put(new PutRequest(AuditModel.HAND_OFF, handed.id(), handed.version(),
-                json(handed.day(), file, late, letGo, expired)));
+                json(kind.accountPrefix + handed.day(), file, late, letGo, expired)));
     }
 
     /** The file a day is handed off to. */
     public Path file(LocalDate day) {
-        return Path.of(archive.folder(), tenant, String.valueOf(day.getYear()), tenant + "-audit-" + day + SUFFIX);
+        return Path.of(archive.folder(), tenant, String.valueOf(day.getYear()), tenant + "-" + kind.word + "-" + day + SUFFIX);
     }
 
     /** The file of the entries that arrived for a day after it was let go, the {@code n}th such. */
     Path lateFile(LocalDate day, int n) {
         return Path.of(archive.folder(), tenant, String.valueOf(day.getYear()),
-                tenant + "-audit-" + day + "-late-" + n + SUFFIX);
+                tenant + "-" + kind.word + "-" + day + "-late-" + n + SUFFIX);
     }
 
     /** Writes the store's entries of a day to a file, whole or not at all. */
@@ -203,18 +275,30 @@ public final class AuditHandOff {
         return new Part(file.toString(), sha256, entries);
     }
 
-    /** The day's entries, each a line, in the order they happened; how many. */
+    /**
+     * The day's records, each version a line, in the order they happened: an entry of the trail is its one version,
+     * a run every version it went through. How many records.
+     */
     private long write(LocalDate day, OutputStream out) throws IOException {
         long n = 0;
+        String last = null;
         try (Connection c = dataSource.getConnection()) {
             c.setAutoCommit(false);
-            try (PreparedStatement ps = c.prepareStatement("""
-                    SELECT id, version_id, last_updated, payload, chain_hash FROM %s_data
-                    WHERE type = 'AuditEntry' AND last_updated >= ? AND last_updated < ?
-                    ORDER BY last_updated, id""".formatted(Domains.tables(AuditModel.DOMAIN)))) {
+            String sql = kind == Kind.TRAIL ? """
+                    SELECT d.id, d.version_id, d.last_updated, d.payload, d.chain_hash FROM %1$s_data d
+                    WHERE d.type = ? AND d.last_updated >= ? AND d.last_updated < ?%3$s
+                    ORDER BY d.last_updated, d.id""" : """
+                    SELECT h.id, h.version_id, h.last_updated, h.payload, h.chain_hash FROM %2$s h
+                    JOIN %1$s_data d ON d.id = h.id
+                    WHERE d.type = ? AND d.last_updated >= ? AND d.last_updated < ?%3$s
+                    ORDER BY d.last_updated, h.id, h.version_id""";
+            try (PreparedStatement ps = c.prepareStatement(sql.formatted(Domains.tables(kind.domain),
+                    Domains.historyTables(kind.domain) + "_history", eligible()))) {
                 ps.setFetchSize(2_000);
-                ps.setTimestamp(1, Timestamp.from(start(day)));
-                ps.setTimestamp(2, Timestamp.from(start(day.plusDays(1))));
+                ps.setString(1, kind.type);
+                ps.setTimestamp(2, Timestamp.from(start(day)));
+                ps.setTimestamp(3, Timestamp.from(start(day.plusDays(1))));
+                bindEligible(c, ps, 4);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         byte[] chain = rs.getBytes(5);
@@ -224,14 +308,17 @@ public final class AuditHandOff {
                                 + ",\"entry\":").getBytes(StandardCharsets.UTF_8));
                         out.write(rs.getBytes(4));
                         out.write("}\n".getBytes(StandardCharsets.UTF_8));
-                        n++;
+                        if (!rs.getString(1).equals(last)) {
+                            n++;
+                            last = rs.getString(1);
+                        }
                     }
                 }
             } finally {
                 c.rollback();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("the trail of " + day + " could not be read", e);
+            throw new IllegalStateException("the " + kind.word + " of " + day + " could not be read", e);
         }
         return n;
     }
@@ -270,7 +357,7 @@ public final class AuditHandOff {
             update(handed, file, late, true, false);
             long gone = remove(day);
             removed += gone;
-            store.recordCustom("audit-let-go", AuditModel.HAND_OFF, handed.id(), Map.of(
+            store.recordCustom(kind.word + "-let-go", AuditModel.HAND_OFF, handed.id(), Map.of(
                     "day", day.toString(), "removed", String.valueOf(gone), "file", named.file(),
                     "sha256", named.sha256()));
         }
@@ -279,17 +366,18 @@ public final class AuditHandOff {
 
     /** Lets go of a day's entries, every one the store holds. */
     private long remove(LocalDate day) {
-        String tables = Domains.tables(AuditModel.DOMAIN);
+        String tables = Domains.tables(kind.domain);
         long removed = 0;
         try (Connection c = dataSource.getConnection()) {
             while (true) {
                 List<UUID> ids = new ArrayList<>();
                 try (PreparedStatement ps = c.prepareStatement("""
-                        SELECT id FROM %s_data WHERE type = 'AuditEntry' AND last_updated >= ? AND last_updated < ?
-                        LIMIT ?""".formatted(tables))) {
-                    ps.setTimestamp(1, Timestamp.from(start(day)));
-                    ps.setTimestamp(2, Timestamp.from(start(day.plusDays(1))));
-                    ps.setInt(3, BATCH);
+                        SELECT d.id FROM %s_data d WHERE d.type = ? AND d.last_updated >= ? AND d.last_updated < ?%s
+                        LIMIT ?""".formatted(tables, eligible()))) {
+                    ps.setString(1, kind.type);
+                    ps.setTimestamp(2, Timestamp.from(start(day)));
+                    ps.setTimestamp(3, Timestamp.from(start(day.plusDays(1))));
+                    ps.setInt(bindEligible(c, ps, 4), BATCH);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
                             ids.add((UUID) rs.getObject(1));
@@ -306,7 +394,7 @@ public final class AuditHandOff {
                             "DELETE FROM %s_held_elsewhere WHERE object_id = ANY(?)".formatted(tables),
                             "DELETE FROM %s_kept_on_the_place WHERE object_id = ANY(?)".formatted(tables),
                             "DELETE FROM %s_history WHERE id = ANY(?)".formatted(
-                                    Domains.historyTables(AuditModel.DOMAIN)),
+                                    Domains.historyTables(kind.domain)),
                             "DELETE FROM %s_identifier WHERE object_id = ANY(?)".formatted(tables),
                             "DELETE FROM %s_reference WHERE owner_id = ANY(?)".formatted(tables),
                             "DELETE FROM %s_data WHERE id = ANY(?)".formatted(tables))) {
@@ -325,7 +413,7 @@ public final class AuditHandOff {
                 removed += ids.size();
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("the trail of " + day + " could not be let go", e);
+            throw new IllegalStateException("the " + kind.word + " of " + day + " could not be let go", e);
         }
     }
 
@@ -340,7 +428,7 @@ public final class AuditHandOff {
         if (!Files.isDirectory(root)) {
             return expired;
         }
-        String prefix = tenant + "-audit-";
+        String prefix = tenant + "-" + kind.word + "-";
         java.util.TreeMap<LocalDate, List<Path>> byDay = new java.util.TreeMap<>();
         try (var walk = Files.walk(root, 2)) {
             walk.forEach(p -> {
@@ -372,7 +460,7 @@ public final class AuditHandOff {
             }
             handed(day).ifPresent(h -> {
                 update(h, h.file(), h.late(), h.letGo(), true);
-                store.recordCustom("audit-archive-expired", AuditModel.HAND_OFF, h.id(), Map.of(
+                store.recordCustom(kind.word + "-archive-expired", AuditModel.HAND_OFF, h.id(), Map.of(
                         "day", day.toString(), "files", String.valueOf(files.getValue().size())));
             });
             expired.add(day);
@@ -384,16 +472,18 @@ public final class AuditHandOff {
     private LocalDate nextDay(LocalDate from) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement("""
-                     SELECT min(last_updated) FROM %s_data WHERE type = 'AuditEntry' AND last_updated >= ?"""
-                     .formatted(Domains.tables(AuditModel.DOMAIN)))) {
-            ps.setTimestamp(1, Timestamp.from(from == null ? Instant.EPOCH.minus(Duration.ofDays(365 * 100))
+                     SELECT min(d.last_updated) FROM %s_data d WHERE d.type = ? AND d.last_updated >= ?%s"""
+                     .formatted(Domains.tables(kind.domain), eligible()))) {
+            ps.setString(1, kind.type);
+            ps.setTimestamp(2, Timestamp.from(from == null ? Instant.EPOCH.minus(Duration.ofDays(365 * 100))
                     : start(from)));
+            bindEligible(c, ps, 3);
             try (ResultSet rs = ps.executeQuery()) {
                 Timestamp at = rs.next() ? rs.getTimestamp(1) : null;
                 return at == null ? null : LocalDate.ofInstant(at.toInstant(), ZoneOffset.UTC);
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("the trail's next day could not be read", e);
+            throw new IllegalStateException("the next day of the " + kind.word + " could not be read", e);
         }
     }
 
@@ -401,16 +491,18 @@ public final class AuditHandOff {
     public long count(LocalDate day) {
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement("""
-                     SELECT count(*) FROM %s_data WHERE type = 'AuditEntry' AND last_updated >= ? AND last_updated < ?"""
-                     .formatted(Domains.tables(AuditModel.DOMAIN)))) {
-            ps.setTimestamp(1, Timestamp.from(start(day)));
-            ps.setTimestamp(2, Timestamp.from(start(day.plusDays(1))));
+                     SELECT count(*) FROM %s_data d WHERE d.type = ? AND d.last_updated >= ? AND d.last_updated < ?%s"""
+                     .formatted(Domains.tables(kind.domain), eligible()))) {
+            ps.setString(1, kind.type);
+            ps.setTimestamp(2, Timestamp.from(start(day)));
+            ps.setTimestamp(3, Timestamp.from(start(day.plusDays(1))));
+            bindEligible(c, ps, 4);
             try (ResultSet rs = ps.executeQuery()) {
                 rs.next();
                 return rs.getLong(1);
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("the trail of " + day + " could not be counted", e);
+            throw new IllegalStateException("the " + kind.word + " of " + day + " could not be counted", e);
         }
     }
 

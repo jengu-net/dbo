@@ -2593,6 +2593,11 @@ public enum DboPromises implements Promise {
             + "identifies it — update it, or create it — is part of that write, named by its entry on the trail, and "
             + "never a read of its own; a lookup that returns what a record holds is a read, and recorded as one."),
 
+    POL_A_FINISHED_RUN_LEAVES_THE_STORE_ONLY_HANDED_OFF_TO_ITS_ARCHIVE("A tenant may declare an archive for its "
+            + "finished runs: a run that is over, that no open work names and none of whose parts is open is kept in "
+            + "the store as long as the tenant says, handed to the archive a day to a file with every version it went "
+            + "through, and only then let go; a run still open, or open in a part, stays whatever its age."),
+
     POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
             + "on the trail, saying the rule and naming each record it removed, found by any of them as an "
             + "entry about one record is: what the machinery let go of is proven record by record without "

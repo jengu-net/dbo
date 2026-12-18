@@ -17,7 +17,17 @@ public record TenantPolicies(
         Map<String, String> organisationPaths,
         Map<String, Audience> audiences,
         Map<String, ContentKind> content,
-        AuditArchive auditArchive) {
+        AuditArchive auditArchive,
+        AuditArchive runArchive) {
+
+    /** Compatibility shape: no archive for the tenant's finished runs, which stay in the store. */
+    public TenantPolicies(AuditLevel audit, Discipline writeDiscipline,
+            Map<String, Discipline> perTypeDiscipline, Map<String, Retention> retention,
+            Map<String, String> organisationPaths, Map<String, Audience> audiences,
+            Map<String, ContentKind> content, AuditArchive auditArchive) {
+        this(audit, writeDiscipline, perTypeDiscipline, retention, organisationPaths, audiences, content,
+                auditArchive, null);
+    }
 
     /**
      * Where the tenant's trail is handed off before it leaves the store, and how long each keeps it.
@@ -54,7 +64,8 @@ public record TenantPolicies(
             Map<String, Discipline> perTypeDiscipline, Map<String, Retention> retention,
             Map<String, String> organisationPaths, Map<String, Audience> audiences,
             Map<String, ContentKind> content) {
-        this(audit, writeDiscipline, perTypeDiscipline, retention, organisationPaths, audiences, content, null);
+        this(audit, writeDiscipline, perTypeDiscipline, retention, organisationPaths, audiences, content, null,
+                null);
     }
 
     /**
@@ -409,6 +420,13 @@ public record TenantPolicies(
         Map<String, Object> root = (Map<String, Object>) specRoot;
         AuditLevel audit = AuditLevel.NONE;
         AuditArchive auditArchive = null;
+        AuditArchive runArchive = null;
+        // The tenant's finished runs, kept in the store a while and handed to its archive the same way.
+        if (root.get("runs") instanceof Map<?, ?> runsBlock && runsBlock.get("archive") instanceof Map<?, ?> archive) {
+            runArchive = new AuditArchive(archive.get("folder") == null ? null : String.valueOf(archive.get("folder")),
+                    archive.get("keepInStore") == null ? null : period(String.valueOf(archive.get("keepInStore"))),
+                    archive.get("keepArchived") == null ? null : period(String.valueOf(archive.get("keepArchived"))));
+        }
         if (root.get("audit") instanceof Map<?, ?> auditBlock
                 && auditBlock.get("archive") instanceof Map<?, ?> archive) {
             auditArchive = new AuditArchive(archive.get("folder") == null ? null
@@ -529,7 +547,7 @@ public record TenantPolicies(
             });
         }
         return new TenantPolicies(audit, discipline, perType, retention, organisationPaths,
-                audiences, content, auditArchive);
+                audiences, content, auditArchive, runArchive);
     }
 
     private static Retention bounds(Map<String, Object> rule) {
