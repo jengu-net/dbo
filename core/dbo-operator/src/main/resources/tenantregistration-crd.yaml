@@ -129,6 +129,27 @@ spec:
                     level:
                       type: string
                       enum: [none, writes, full]
+                    archive:
+                      type: object
+                      properties:
+                        folder:
+                          type: string
+                        keepInStore:
+                          type: string
+                        keepArchived:
+                          type: string
+                runs:
+                  type: object
+                  properties:
+                    archive:
+                      type: object
+                      properties:
+                        folder:
+                          type: string
+                        keepInStore:
+                          type: string
+                        keepArchived:
+                          type: string
                 writeDiscipline:
                   type: object
                   properties:
