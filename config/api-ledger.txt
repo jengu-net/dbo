@@ -3575,6 +3575,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RE
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESTARTED_NODE_WAITS_OUT_NO_DOOR_IT_LEFT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESULT_IS_WRITTEN_BY_THE_TENANT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESULT_OPENS_WORK_THAT_LASTS_HELD_BY_WHO_IT_NAMES:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RESULT_OVER_A_RECORD_THAT_MOVED_IS_PERFORMED_AGAIN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ROUTED_TREE_TRAVELS_AS_A_LANE_VERB:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_ROW_AGREED_BY_TERMS_SAYS_SO:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_A_RUNNER_ASKS_ONCE_IT_HOLDS_ITS_STEPS:cloud.jengu.dbo.promises.DboPromises
@@ -3688,6 +3689,7 @@ cloud.jengu.dbo.promises.DboPromises                                   PROC_THE_
 cloud.jengu.dbo.promises.DboPromises                                   PROC_THE_WRITEBACK_PASSES_THE_TENANTS_RULES:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_TRACE_JOIN:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_TRACE_RIDES_THE_LANE:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   PROC_WHAT_ONE_RUN_WROTE_STARTS_A_STEP_ONCE_FOR_ALL_OF_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_WHAT_THE_SUBSTRATE_KEEPS_OF_FINISHED_WORK_IS_BOUNDED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_WHO_OWES_THE_NEXT_ACT_IS_DERIVED:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   PROC_WORK_DRIVEN_ARRIVAL_AND_EXPIRY:cloud.jengu.dbo.promises.DboPromises
@@ -4099,6 +4101,7 @@ cloud.jengu.dbo.runner.Lane.Results                                    interface
 cloud.jengu.dbo.runner.Lane.Results                                    requireStartable(cloud.jengu.dbo.work.Run,List):void
 cloud.jengu.dbo.runner.Lane.Results                                    start(cloud.jengu.dbo.work.Run,List):List
 cloud.jengu.dbo.runner.Lane.Results.Refused                            class
+cloud.jengu.dbo.runner.Lane.Results.Refused                            moved():boolean
 cloud.jengu.dbo.runner.Lane.Results.Refused                            new(String)
 cloud.jengu.dbo.runner.Lane.Results.Refused                            new(String,Throwable)
 cloud.jengu.dbo.runner.Lane.Secrets                                    declaredBy(String):boolean
@@ -5774,9 +5777,11 @@ cloud.jengu.dbo.tenant.TenantSpec.Starts                               keep():Du
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               missed():cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               new(String,String,String,String,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Where)
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               new(String,String,String,String,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Where,boolean)
+cloud.jengu.dbo.tenant.TenantSpec.Starts                               new(String,String,String,String,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed,Duration,cloud.jengu.dbo.tenant.TenantSpec.Starts.Where,boolean,boolean)
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               once():boolean
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               record
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               toString():String
+cloud.jengu.dbo.tenant.TenantSpec.Starts                               together():boolean
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               type():String
 cloud.jengu.dbo.tenant.TenantSpec.Starts                               where():cloud.jengu.dbo.tenant.TenantSpec.Starts.Where
 cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed                        ONCE:cloud.jengu.dbo.tenant.TenantSpec.Starts.Missed
@@ -6246,6 +6251,7 @@ cloud.jengu.dbo.work.ExecutorResolution                                class
 cloud.jengu.dbo.work.ExecutorResolution                                new(Supplier)
 cloud.jengu.dbo.work.ExecutorResolution                                resolve(cloud.jengu.dbo.work.StepGrant,List,List,cloud.jengu.dbo.work.Work):cloud.jengu.dbo.work.Resolution
 cloud.jengu.dbo.work.Failure                                           LAPSED:cloud.jengu.dbo.work.Failure
+cloud.jengu.dbo.work.Failure                                           MOVED:cloud.jengu.dbo.work.Failure
 cloud.jengu.dbo.work.Failure                                           RECORD:cloud.jengu.dbo.work.Failure
 cloud.jengu.dbo.work.Failure                                           UNKNOWN:cloud.jengu.dbo.work.Failure
 cloud.jengu.dbo.work.Failure                                           UNREACHABLE:cloud.jengu.dbo.work.Failure
@@ -6675,6 +6681,7 @@ cloud.jengu.dbo.work.Runs                                              over(clou
 cloud.jengu.dbo.work.Runs                                              over(cloud.jengu.dbo.work.Run,String,String,Instant,int):List
 cloud.jengu.dbo.work.Runs                                              overdue(String,String,Instant):List
 cloud.jengu.dbo.work.Runs                                              pass(cloud.jengu.dbo.work.Run):cloud.jengu.dbo.work.Runs.Pass
+cloud.jengu.dbo.work.Runs                                              passes(cloud.jengu.dbo.work.Run,cloud.jengu.dbo.work.Failure):boolean
 cloud.jengu.dbo.work.Runs                                              pipeline(String,String):cloud.jengu.dbo.work.Run
 cloud.jengu.dbo.work.Runs                                              pipeline(String,String,String):cloud.jengu.dbo.work.Run
 cloud.jengu.dbo.work.Runs                                              pipeline(String,String,String,List):cloud.jengu.dbo.work.Run

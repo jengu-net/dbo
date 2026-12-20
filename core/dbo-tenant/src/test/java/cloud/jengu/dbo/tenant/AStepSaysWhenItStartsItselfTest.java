@@ -145,4 +145,27 @@ class AStepSaysWhenItStartsItselfTest {
                  "starts":{"change":"ServiceRequest","keep":"P1D","where":"origin"}}""")
                 .contains("2 slots"));
     }
+
+    @Test
+    @Proving(DboPromises.PROC_A_STEP_SAYS_WHEN_IT_STARTS_ITSELF)
+    @DisplayName("a step that takes together what one run wrote is started by a change, into a "
+            + "slot that holds several, and is neither once per record nor lasting work")
+    void takingTogetherWantsASlotForSeveral() {
+        assertTrue(refusal("""
+                {"code":"a.b.c","slots":{"order":"Reference(ServiceRequest)"},
+                 "starts":{"change":"ServiceRequest","together":true,"keep":"P1D",
+                           "where":"origin"}}""").contains("Reference(ServiceRequest)[]"));
+        assertTrue(refusal("""
+                {"code":"a.b.c","slots":{"order":"Reference(ServiceRequest)[]"},
+                 "starts":{"change":"ServiceRequest","together":true,"once":true,"keep":"P1D",
+                           "where":"origin"}}""").contains("'once' or 'together'"));
+        assertTrue(refusal("""
+                {"code":"a.b.c","slots":{"order":"Reference(ServiceRequest)[]"},
+                 "starts":{"due":"ServiceRequest","at":"authoredOn","together":true,"keep":"P1D",
+                           "where":"origin"}}""").contains("only for a step started by 'change'"));
+        assertTrue(refusal("""
+                {"code":"a.b.c","slots":{"order":"Reference(ServiceRequest)[]"},"lasts":true,
+                 "starts":{"change":"ServiceRequest","together":true,"keep":"P1D",
+                           "where":"origin"}}""").contains("one request"));
+    }
 }

@@ -70,6 +70,7 @@ class ATickStartsOneRunOnEveryNodeIT {
     private static final String RAISE = "ward.orders.raise";
     private static final String READ = "ward.messages.read";
     private static final String WELCOME = "ward.messages.welcome";
+    private static final String SORT = "ward.messages.sort";
     private static final String DECLARED = """
             {"code":"%s","face":"r5","types":[
               {"name":"Basic","identity":"internal","handling":"operational"},
@@ -92,6 +93,11 @@ class ATickStartsOneRunOnEveryNodeIT {
               {"code":"ward.messages.welcome","slots":{"message":"Communication"},
                "starts":{"change":"Communication?status=on-hold","once":true,"keep":"P1D",
                          "where":"origin"}},
+              {"code":"ward.messages.sort","slots":{"messages":"Reference(Communication)[]"},
+               "writes":["Communication"],
+               "retry":{"on":["moved"],"after":"PT0S","attempts":3},
+               "starts":{"change":"Communication?status=not-done","together":true,
+                         "keep":"P1D","where":"origin"}},
               {"code":"ward.orders.fulfil","slots":{"order":"Reference(CommunicationRequest)"},
                "lasts":true,
                "starts":{"change":"CommunicationRequest?status=active","keep":"P1D",
@@ -384,6 +390,13 @@ class ATickStartsOneRunOnEveryNodeIT {
                 "lastTick"));
         north.close();
         south.close();
+        // A minute that turned while the tests before this one ran was walked then, and a
+        // node back within the same minute has missed nothing.
+        long untilOneIsMissed = java.time.Duration.between(Instant.now(),
+                walkedLast.plusSeconds(61)).toMillis();
+        if (untilOneIsMissed > 0) {
+            Thread.sleep(untilOneIsMissed);
+        }
         north = node(northProv, northClock);
 
         String walk = entryOf(steps(north, "rounds"), WALK);
@@ -796,6 +809,81 @@ class ATickStartsOneRunOnEveryNodeIT {
             found = runs.byKey(key);
         }
         return found.orElseThrow(() -> new AssertionError("no work was opened as " + key));
+    }
+
+    @Test
+    @Order(16)
+    @DisplayName("the messages one result wrote start one run over all of them that match, under "
+            + "the run that wrote them; one written by a person starts a run of its own; and a "
+            + "result over a message changed meanwhile is performed again over it as it stands")
+    @Proving({DboPromises.PROC_WHAT_ONE_RUN_WROTE_STARTS_A_STEP_ONCE_FOR_ALL_OF_IT,
+            DboPromises.PROC_A_RESULT_OVER_A_RECORD_THAT_MOVED_IS_PERFORMED_AGAIN})
+    void whatOneResultWroteStartsOneRun() throws Exception {
+        String about = "Communication/" + write("{\"resourceType\":\"Communication\","
+                + "\"status\":\"preparation\"}");
+        var writing = north.runInitiator().starting(WARD, WRITE, Map.of("about",
+                cloud.jengu.dbo.work.RunInitiator.Slot.reference(about)), "writes-a-round");
+        assertEquals(201, writing.status(), writing.body());
+        String matching = "{\"resourceType\":\"Communication\",\"status\":\"not-done\"}";
+        cloud.jengu.dbo.runner.Lane lane = performing();
+        cloud.jengu.dbo.work.Run ended = lane.committed(lane.claim(runOf(writing.key()),
+                        java.time.Duration.ofMinutes(5)).orElseThrow(), null, List.of(
+                cloud.jengu.dbo.runner.Outcome.Write.create(matching),
+                cloud.jengu.dbo.runner.Outcome.Write.create(matching),
+                cloud.jengu.dbo.runner.Outcome.Write.create(
+                        "{\"resourceType\":\"Communication\",\"status\":\"preparation\"}"),
+                cloud.jengu.dbo.runner.Outcome.Write.create(matching)));
+        assertEquals("completed", ended.status().wire(), ended.toString());
+
+        String key = SORT + "/change/by/" + ended.id();
+        until(SORT, key);
+        // The one a person writes after them has its run once the feed is past them all.
+        String alone = write(matching);
+        until(SORT, SORT + "/change/" + alone + "/1");
+        assertEquals(List.of(key), partsOf(ended.id()).stream()
+                .filter(part -> part.startsWith(SORT)).toList(),
+                "what one result wrote did not start one run");
+        List<String> wrote = ended.produced().versions().stream()
+                .map(version -> version.substring(0, version.lastIndexOf('/'))).toList();
+        assertEquals(List.of(wrote.get(0), wrote.get(1), wrote.get(3)),
+                runOf(key).inputs().get("messages").values(),
+                "the run does not hold every message that matched, and those alone");
+        assertEquals(List.of("Communication/" + alone),
+                runOf(SORT + "/change/" + alone + "/1").inputs().get("messages").values());
+
+        // One of them is changed while the run holds it: nothing of its result is kept, and
+        // the next attempt is given it as it now stands.
+        cloud.jengu.dbo.runner.Lane sorting = performing(SORT, "sort");
+        cloud.jengu.dbo.work.Run held = sorting.claim(runOf(key),
+                java.time.Duration.ofMinutes(5)).orElseThrow();
+        List<cloud.jengu.dbo.runner.Outcome.Write> sorted = sortedOver(sorting, held);
+        long before = count("Communication?status=completed");
+        update(wrote.get(1), "{\"resourceType\":\"Communication\",\"id\":\""
+                + wrote.get(1).substring("Communication/".length())
+                + "\",\"status\":\"not-done\",\"note\":[{\"text\":\"still to sort\"}]}");
+        cloud.jengu.dbo.work.Run back = sorting.committed(held, null, sorted);
+        assertEquals(null, back.refused(), "the run ended over a message that moved: " + back);
+        assertEquals("on-hold", back.status().wire(), back.toString());
+        assertEquals(1, back.attempts());
+        assertTrue(back.automation(), "it was given to people: " + back);
+        assertEquals(before, count("Communication?status=completed"),
+                "part of the result was kept");
+
+        sorting.releaseLapsed();
+        held = sorting.claim(runOf(key), java.time.Duration.ofMinutes(5)).orElseThrow();
+        cloud.jengu.dbo.work.Run done = sorting.committed(held, null, sortedOver(sorting, held));
+        assertEquals("completed", done.status().wire(), done.toString());
+        assertEquals(before + 3, count("Communication?status=completed"));
+    }
+
+    /** Each message a run was given, marked sorted over the version it was given. */
+    private static List<cloud.jengu.dbo.runner.Outcome.Write> sortedOver(
+            cloud.jengu.dbo.runner.Lane lane, cloud.jengu.dbo.work.Run held) {
+        return lane.inputs(held).get("messages").stream()
+                .map(message -> cloud.jengu.dbo.runner.Outcome.Write.update(
+                        "Communication/" + message.id(), message.versionId(),
+                        new String(message.payload(), java.nio.charset.StandardCharsets.UTF_8)
+                                .replace("not-done", "completed"))).toList();
     }
 
     private HttpResponse<String> say(String id, String act, String body) throws Exception {

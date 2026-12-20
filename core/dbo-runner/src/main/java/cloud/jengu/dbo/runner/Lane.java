@@ -762,6 +762,11 @@ public interface Lane {
             public Refused(String reason, Throwable cause) {
                 super(reason, cause);
             }
+
+            /** Whether what was refused is a write over a record that has changed since. */
+            public boolean moved() {
+                return getCause() instanceof cloud.jengu.dbo.core.api.VersionConflictException;
+            }
         }
     }
 
@@ -1083,6 +1088,13 @@ public interface Lane {
                                 identity.name(), said.because());
                     }
                 } catch (Results.Refused refused) {
+                    if (refused.moved() && runs.passes(current,
+                            cloud.jengu.dbo.work.Failure.MOVED)) {
+                        // Nothing is written, and performed again the step is
+                        // handed the record as it now stands.
+                        return runs.released(run, identity, refused.getMessage(),
+                                cloud.jengu.dbo.work.Failure.MOVED);
+                    }
                     // ENDED, with the tenant's words: the same result would be
                     // refused the same way next time, so nobody is asked to
                     // try again.

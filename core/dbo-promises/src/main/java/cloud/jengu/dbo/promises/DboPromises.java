@@ -367,6 +367,13 @@ public enum DboPromises implements Promise {
             + "keyed by the record, and the record's later versions start nothing more: work a "
             + "record needs once is not repeated, nor written to the trail, for every change to it."),
 
+    PROC_WHAT_ONE_RUN_WROTE_STARTS_A_STEP_ONCE_FOR_ALL_OF_IT("A step declared to take "
+            + "together what one run wrote starts one run for all the matching records that "
+            + "run's result wrote, keyed by the run that wrote them and holding every one of "
+            + "them, however many nodes are told of them and whichever is told of first. A "
+            + "record changed outside any run, or that could not be gathered with the others, "
+            + "starts a run of its own, so none is passed over."),
+
     PROC_A_STEP_STARTS_AT_A_MOMENT_ITS_RECORD_NAMES("A step declared due at a moment a "
             + "matching record names starts one run of that record once the moment, and the "
             + "lag it declares, has come, waiting for it in a durable sleep; a record that no "
@@ -779,6 +786,12 @@ public enum DboPromises implements Promise {
             + "people, with the failure as its reason. A lapsed claim passes only where the "
             + "step says so. So a fault nobody said would pass is seen rather than retried "
             + "without end."),
+
+    PROC_A_RESULT_OVER_A_RECORD_THAT_MOVED_IS_PERFORMED_AGAIN("A result refused because a "
+            + "record it was to write had changed since the run was given it is, where the step "
+            + "declares that will pass, performed again over the record as it now stands: "
+            + "nothing of the refused result is kept, and the attempts are counted as any other "
+            + "fault's are. Where the step does not say so, the run ends refused, naming why."),
 
     PROC_CLOSE_BY_RE_EVALUATION("Where a condition is machine-checkable, fixing the "
             + "cause closes the run on the next pass; closing by hand exists only for "

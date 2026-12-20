@@ -548,6 +548,20 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
                                     + " slots") + " of that type — the record that starts it "
                             + "goes into exactly one");
                 }
+                if (starts.together()) {
+                    if (lasts) {
+                        throw new IllegalArgumentException(code + ": lasts, and is opened for "
+                                + "one request — 'together' would open it for several");
+                    }
+                    if (slots.values().stream().map(cloud.jengu.dbo.core.process.SlotShape::of)
+                            .noneMatch(shape -> shape.type().equals(starts.type())
+                                    && shape.many())) {
+                        throw new IllegalArgumentException(code + ": takes together what one "
+                                + "run wrote, into a slot that takes one " + starts.type()
+                                + " — declare it repeating, as Reference(" + starts.type()
+                                + ")[]");
+                    }
+                }
             }
             // READ HERE so a malformed form is refused where it was
             // written. Every other reader takes the shape apart again, and a
@@ -597,10 +611,19 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
      * @param once   for a step started by a change: one run per record, on its first matching
      *               change, rather than one per version — for work a record needs once, such
      *               as giving it to somebody, which its later versions would only repeat
+     * @param together for a step started by a change: one run for all the matching records one
+     *               run wrote, in the step's one repeating slot, rather than one per record
      */
     public record Starts(String every, String change, String due, String at,
             java.time.Duration after, Missed missed, java.time.Duration keep, Where where,
-            boolean once) {
+            boolean once, boolean together) {
+
+        /** A run per record, as a step declared without {@code together} starts. */
+        public Starts(String every, String change, String due, String at,
+                java.time.Duration after, Missed missed, java.time.Duration keep, Where where,
+                boolean once) {
+            this(every, change, due, at, after, missed, keep, where, once, false);
+        }
 
         /** One run per matching version, as a step declared without {@code once} starts. */
         public Starts(String every, String change, String due, String at,
@@ -1882,6 +1905,21 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
             throw new IllegalArgumentException("starts once per record, and is not started by a "
                     + "change to one — 'once' is only for a step started by 'change'");
         }
+        Object togetherNode = startsNode instanceof java.util.Map<?, ?> fields ? fields.get("together") : null;
+        if (togetherNode != null && !(togetherNode instanceof Boolean)) {
+            throw new IllegalArgumentException("says 'together' as " + togetherNode
+                    + " — it is true or false");
+        }
+        boolean together = Boolean.TRUE.equals(togetherNode);
+        if (together && change == null) {
+            throw new IllegalArgumentException("takes together what one run wrote, and is not "
+                    + "started by a change — 'together' is only for a step started by 'change'");
+        }
+        if (together && once) {
+            throw new IllegalArgumentException("starts once per record and takes several "
+                    + "together — a run over several records is not any one record's only run, "
+                    + "so declare 'once' or 'together'");
+        }
         String keep = Json.strOpt(startsNode, "keep");
         if (keep == null) {
             throw new IllegalArgumentException("starts itself and does not say how long the "
@@ -1905,7 +1943,7 @@ public record TenantSpec(String code, String face, List<FhirTypeConfig> types,
         }
         return new Starts(every, change, due, at, lag,
                 missed == null ? null : named(Starts.Missed.class, "missed", missed), kept,
-                named(Starts.Where.class, "where", where), once);
+                named(Starts.Where.class, "where", where), once, together);
     }
 
     private static java.time.Duration duration(String field, String value) {

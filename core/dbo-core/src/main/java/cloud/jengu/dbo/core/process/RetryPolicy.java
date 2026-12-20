@@ -15,9 +15,11 @@ import java.util.List;
  * keep trying.
  *
  * @param on       the faults that pass: {@code unreachable}, the store or the
- *                 system it depends on not answering, and {@code lapsed}, a
- *                 claim nobody extended. A lapse is not on by default: an
- *                 executor that died said nothing about why
+ *                 system it depends on not answering, {@code lapsed}, a
+ *                 claim nobody extended, and {@code moved}, a record the
+ *                 result was to write having changed since the run was
+ *                 given it. A lapse is not on by default: an executor that
+ *                 died said nothing about why
  * @param after    how long the task is held back, as an ISO-8601 duration
  * @param attempts how many times automation is given it again before a person
  *                 is
@@ -25,7 +27,7 @@ import java.util.List;
 public record RetryPolicy(List<String> on, String after, int attempts) {
 
     /** The faults a step may declare as passing. */
-    public static final List<String> FAULTS = List.of("unreachable", "lapsed");
+    public static final List<String> FAULTS = List.of("unreachable", "lapsed", "moved");
 
     public RetryPolicy {
         on = on == null ? List.of() : List.copyOf(on);

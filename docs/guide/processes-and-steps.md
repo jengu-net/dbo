@@ -69,12 +69,15 @@ A step that says nothing is open to automation.
 ## `retry`: which failures pass
 
 ```json
-"retry": { "on": ["unreachable", "lapsed"], "after": "PT1M", "attempts": 5 }
+"retry": { "on": ["unreachable", "lapsed", "moved"], "after": "PT1M", "attempts": 5 }
 ```
 
 `unreachable` is the store, or a system the step reaches, not answering;
 `lapsed` is a claim nobody extended. A lapse passes only where a step says so,
-because an executor that died said nothing about why. What happens to the
+because an executor that died said nothing about why. `moved` is a record the
+result was to write having changed since the run was given it: nothing of the
+result is written, and the step is performed again over the record as it now
+stands. A step that does not declare it ends refused. What happens to the
 others is [below](#when-a-run-fails).
 
 ## `readsHeldTo`: records a department holds to itself
@@ -134,6 +137,13 @@ refused, and a step that says neither leaves its asker the answer alone
   With `"once": true`, only the first version it finds starts a run, keyed by
   the record alone: work a record needs once — giving it to somebody, say — is
   not repeated, nor written to the trail, for every later change to it.
+  With `"together": true`, and a repeating slot (`Reference(Observation)[]`),
+  the matching records one run's result wrote start one run over all of them,
+  keyed by the run that wrote them: a delivery of twenty results is checked in
+  one run, not twenty. A record changed outside a run, or that could not be
+  gathered with the others, starts a run of its own. The step's result is
+  committed whole, so a step that writes what it was given declares `moved`
+  among what it retries.
 - `due` is a search too. A record it finds starts one run once the moment its
   `at` element names, plus `after`, has come. A record the search no longer
   finds by then starts nothing.
@@ -149,8 +159,8 @@ nobody, so it is refused at declaration, naming the element and never its
 value. A search on one that does not, such as `Patient?gender=female`, is
 answered.
 
-Each run is keyed by what started it: `tick/<instant>`, `change/<id>/<version>`
-or `due/<id>`. However many nodes notice the occasion, there is one run of it.
+Each run is keyed by what started it: `tick/<instant>`, `change/<id>/<version>`,
+`change/by/<run>` or `due/<id>`. However many nodes notice the occasion, there is one run of it.
 Every run started this way is a child of the tenant's **system run**,
 `dbo.tenant.system/serve/<tenant>`, and has no requester.
 

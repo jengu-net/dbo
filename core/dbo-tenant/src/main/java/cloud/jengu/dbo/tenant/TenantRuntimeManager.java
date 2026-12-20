@@ -1949,7 +1949,10 @@ public final class TenantRuntimeManager implements AutoCloseable {
                                     provisioner.schedules(tenant.spec(), database), tick),
                             java.time.Clock.systemUTC(),
                             (type, id) -> tenant.runtime().engine().get(type, id)
-                                    .map(cloud.jengu.dbo.core.api.StoredObject::payload))
+                                    .map(cloud.jengu.dbo.core.api.StoredObject::payload),
+                            (step, id) -> tenant.runtime().engine().count(tenant.runtime()
+                                    .store().narrow(step.starts().type(),
+                                            asked(code, step)).idEquals(id)) > 0)
                             .open();
                     selfStarting.put(code, starting);
                     StepWatches watching = watches.get(code);
@@ -4901,6 +4904,29 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return new SopsWriter(transit, key).write(path, secrets, sopsYaml);
     }
 
+    /** What a step's search asks, parameter by parameter, as the face narrows by them. */
+    private static Map<String, String> asked(String tenant, TenantSpec.Step step) {
+        TenantSpec.Starts starts = step.starts();
+        String search = starts.change() != null ? starts.change() : starts.due();
+        Map<String, String> params = new java.util.LinkedHashMap<>();
+        int query = search.indexOf('?');
+        if (query >= 0 && query < search.length() - 1) {
+            for (String pair : search.substring(query + 1).split("&")) {
+                int equals = pair.indexOf('=');
+                if (equals <= 0) {
+                    throw new IllegalArgumentException(tenant + ": step '" + step.code()
+                            + "' starts on a search over " + starts.type()
+                            + " with a parameter that names no value");
+                }
+                params.put(java.net.URLDecoder.decode(pair.substring(0, equals),
+                                java.nio.charset.StandardCharsets.UTF_8),
+                        java.net.URLDecoder.decode(pair.substring(equals + 1),
+                                java.nio.charset.StandardCharsets.UTF_8));
+            }
+        }
+        return params;
+    }
+
     /**
      * Every search a step of the tenant starts on, compiled by its face before
      * the tenant comes up, and refused by name where it cannot be asked.
@@ -4923,22 +4949,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
                 continue;
             }
             String type = starts.type();
-            Map<String, String> params = new java.util.LinkedHashMap<>();
-            int query = search.indexOf('?');
-            if (query >= 0 && query < search.length() - 1) {
-                for (String pair : search.substring(query + 1).split("&")) {
-                    int equals = pair.indexOf('=');
-                    if (equals <= 0) {
-                        throw new IllegalArgumentException(spec.code() + ": step '"
-                                + step.code() + "' starts on a search over " + type
-                                + " with a parameter that names no value");
-                    }
-                    params.put(java.net.URLDecoder.decode(pair.substring(0, equals),
-                                    java.nio.charset.StandardCharsets.UTF_8),
-                            java.net.URLDecoder.decode(pair.substring(equals + 1),
-                                    java.nio.charset.StandardCharsets.UTF_8));
-                }
-            }
+            Map<String, String> params = asked(spec.code(), step);
             cloud.jengu.dbo.core.api.Criteria criteria;
             try {
                 criteria = store.narrow(type, params);

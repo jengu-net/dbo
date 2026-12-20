@@ -30,6 +30,12 @@ public enum Failure {
     /** Whoever held the work stopped extending its claim, and said nothing about why. */
     LAPSED,
 
+    /**
+     * A record the result was to write changed after the run was given it:
+     * performed again, it is performed over the record as it now stands.
+     */
+    MOVED,
+
     /** Not known to be either, so not known to pass. */
     UNKNOWN;
 

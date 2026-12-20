@@ -238,7 +238,7 @@ spec:
                         items:
                           type: string
                       # Which of its failures automation is given again: the
-                      # faults that pass (unreachable, lapsed), how long a
+                      # faults that pass (unreachable, lapsed, moved), how long a
                       # task is held back, and how many times before a
                       # person is given it instead.
                       retry:
@@ -248,7 +248,7 @@ spec:
                             type: array
                             items:
                               type: string
-                              enum: [unreachable, lapsed]
+                              enum: [unreachable, lapsed, moved]
                           after:
                             type: string
                           attempts:
@@ -363,6 +363,8 @@ spec:
                             enum: [origin, places, everywhere]
                           once:
                             type: boolean
+                          together:
+                            type: boolean
                 # Steps the DEPLOYMENT performs for every tenant that admits
                 # them, declared in the management tenant's registration and
                 # refused in anybody else's. Declared here all the same: the
@@ -453,6 +455,8 @@ spec:
                             type: string
                             enum: [origin, places, everywhere]
                           once:
+                            type: boolean
+                          together:
                             type: boolean
                 # Steps the deployment performs that THIS tenant will not
                 # have done to its data. Admitted by saying nothing, which is

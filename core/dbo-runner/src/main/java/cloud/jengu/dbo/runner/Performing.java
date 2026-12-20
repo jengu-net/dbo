@@ -83,6 +83,12 @@ public final class Performing {
                     if (ended.refused() != null) {
                         return new Outcome.Refused(ended.refused());
                     }
+                    if (ended.status() == cloud.jengu.dbo.work.Status.ON_HOLD
+                            || ended.status() == cloud.jengu.dbo.work.Status.READY) {
+                        // Handed back by the tenant, which wrote nothing: a
+                        // record it was to write has changed since.
+                        return Outcome.failed(ended.statusReason());
+                    }
                 }
             } else if (outcome instanceof Outcome.Failed failed) {
                 // A service saying it failed has said nothing about whether

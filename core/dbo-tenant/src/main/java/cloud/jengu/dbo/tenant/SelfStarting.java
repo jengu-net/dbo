@@ -52,14 +52,18 @@ final class SelfStarting implements AutoCloseable {
     private final StepScheduler scheduler;
     private final Clock clock;
     private final java.util.function.BiFunction<String, String, Optional<byte[]>> read;
+    /** Whether a step's search finds a record as it now stands. */
+    private final java.util.function.BiPredicate<TenantSpec.Step, String> finds;
     private volatile Map<String, TenantSpec.Step> steps;
     private volatile Run system;
     private volatile StepScheduler.Clock ticking;
 
     SelfStarting(String tenant, DataSource database, Runs runs, StepSurface surface,
             List<TenantSpec.Step> steps, boolean place, StepScheduler scheduler, Clock clock,
-            java.util.function.BiFunction<String, String, Optional<byte[]>> read) {
+            java.util.function.BiFunction<String, String, Optional<byte[]>> read,
+            java.util.function.BiPredicate<TenantSpec.Step, String> finds) {
         this.tenant = tenant;
+        this.finds = finds;
         this.read = read;
         this.database = database;
         this.runs = runs;
@@ -176,7 +180,19 @@ final class SelfStarting implements AutoCloseable {
             return null;
         }
         TenantSpec.Starts starts = step.starts();
-        Map<String, RunSlot> inputs = Map.of(slotOf(step), RunSlot.referring(type + "/" + id));
+        if (starts.together() && writtenBy != null && occasion != system) {
+            Run writer = occasion;
+            if (writer.status() == cloud.jengu.dbo.work.Status.IN_PROGRESS && !writer.lasting()) {
+                // Its account of what it wrote lands after the records do:
+                // read before that, the run would take some of them.
+                return clock.instant().plus(ACCOUNT);
+            }
+            if (takenTogether(step, type, id, version, writer)) {
+                return null;
+            }
+        }
+        Map<String, RunSlot> inputs = Map.of(slotOf(step), starts.together()
+                ? RunSlot.referringTo(List.of(type + "/" + id)) : RunSlot.referring(type + "/" + id));
         if (starts.change() != null) {
             // Once per record: keyed by the record alone, so a later version
             // finds the run its first one started and starts nothing.
@@ -197,6 +213,44 @@ final class SelfStarting implements AutoCloseable {
         }
         started(code, surface.startedOn(step, "due/" + id, inputs, occasion, null).key());
         return null;
+    }
+
+    /** How long until a run still writing its account is looked at again. */
+    private static final java.time.Duration ACCOUNT = java.time.Duration.ofSeconds(1);
+
+    /**
+     * The matching records one run wrote, in one run of the step, keyed by the
+     * run that wrote them — so whichever of its records is told of first
+     * starts it, and the others find it.
+     *
+     * <p>Answers whether this record is in it. One that is not — written past
+     * what its run names one by one, or changed again before the others were
+     * gathered — is started on its own, so none is passed over.
+     */
+    private boolean takenTogether(TenantSpec.Step step, String type, String id, long version,
+            Run writer) {
+        String written = type + "/" + id + "/" + version;
+        if (!writer.produced().versions().contains(written)) {
+            return false;
+        }
+        String occasion = "change/by/" + writer.id();
+        Run run = runs.byKey(step.code() + "/" + occasion).orElse(null);
+        if (run == null) {
+            List<String> records = new ArrayList<>();
+            for (String produced : writer.produced().versions()) {
+                String[] parts = produced.split("/");
+                String record = parts[0] + "/" + parts[1];
+                if (parts[0].equals(type) && !records.contains(record)
+                        && (parts[1].equals(id) || finds.test(step, parts[1]))) {
+                    records.add(record);
+                }
+            }
+            run = surface.startedOn(step, occasion,
+                    Map.of(slotOf(step), RunSlot.referringTo(records)), writer, null);
+            started(step.code(), run.key());
+        }
+        RunSlot taken = run.inputs().get(slotOf(step));
+        return taken != null && taken.values().contains(type + "/" + id);
     }
 
     /** The one slot of the type that starts it, which the record goes into. */

@@ -1359,6 +1359,19 @@ public final class Runs {
                         snapshot.standing().as(Status.READY).notBefore(null)));
     }
 
+    /** The retry the run recorded when it was authored, or else its step's. */
+    private cloud.jengu.dbo.core.process.RetryPolicy retryOf(Run run) {
+        return run.retry() != null ? run.retry()
+                : steps.byId(run.process() + "." + run.step())
+                        .map(cloud.jengu.dbo.core.process.StepDeclaration::retry).orElse(null);
+    }
+
+    /** Whether the run's step says a failure of this kind will pass. */
+    public boolean passes(Run run, Failure failure) {
+        cloud.jengu.dbo.core.process.RetryPolicy declared = retryOf(run);
+        return declared != null && declared.passes(failure.wire());
+    }
+
     /** What handing a run back writes, routed by the failure as {@link #released} says. */
     private java.util.function.UnaryOperator<State> releasing(Run run, String because,
             Failure failure) {
@@ -1367,9 +1380,7 @@ public final class Runs {
                     snapshot.assignment() == null ? null : snapshot.assignment().at(),
                     null, because, null)).withStanding(snapshot.standing().as(Status.READY));
         }
-        cloud.jengu.dbo.core.process.RetryPolicy declared = run.retry() != null ? run.retry()
-                : steps.byId(run.process() + "." + run.step())
-                        .map(cloud.jengu.dbo.core.process.StepDeclaration::retry).orElse(null);
+        cloud.jengu.dbo.core.process.RetryPolicy declared = retryOf(run);
         java.time.Instant now = clock.instant();
         return snapshot -> {
             State handed = snapshot.withAssignment(new Run.Assignment(
