@@ -5908,6 +5908,10 @@ public final class TenantRuntimeManager implements AutoCloseable {
                     cloud.jengu.dbo.auth.IdentityModel.registrations()));
             workingKeys.put(spec.code(), new WorkingKeys.Held(held.key(), held.index(), false));
         }
+        // The parameters it authored are in force only once its definitions
+        // round has read them: a store opened again holds them, and nothing
+        // will arrive to say so.
+        staleIndexes.opened(spec.code());
         runtimes.put(spec.code(), runtime);
         mounting.remove(spec.code());
         cutWhatOthersWillComeUpFrom(spec);

@@ -2990,6 +2990,10 @@ public enum DboPromises implements Promise {
             + "depends on is in force there as one it wrote itself: the records it held before are extracted under "
             + "it, and it is searched and sorted by."),
 
+    SRCH_A_PARAMETER_HELD_IS_IN_FORCE_AFTER_A_RESTART("A search parameter a tenant holds is in force again "
+            + "once the store restarts, though nothing new arrives: a record written after the restart is found by it, "
+            + "as one written before is."),
+
     SRCH_A_PARAMETER_IS_COMPILED_WHEN_IT_ARRIVES(
             "Every way a tenant can be asked after a record — the version's own parameters "
             + "and whatever the tenant has authored — is compiled when the definition "

@@ -46,19 +46,23 @@ class AParameterTakenFromADependencyIsInForceIT {
     private final HttpClient http = HttpClient.newHttpClient();
     private LocalDatabasePerTenantProvisioner databases;
     private TenantRuntimeManager manager;
+    private Path dir;
+    private Path management;
+    /** Whether the publisher has written its parameter: a canonical is one record, written once. */
+    private boolean published;
+    private final byte[] kek = new byte[32];
 
     @BeforeAll
     void aPublisherAndALabTakingItsParameters() throws Exception {
         databases = new LocalDatabasePerTenantProvisioner(
                 SharedPostgres.urlFor("AParameterTakenFromADependencyIsInForceIT"),
                 SharedPostgres.get().getUsername(), SharedPostgres.get().getPassword());
-        Path dir = Files.createTempDirectory("dbo-parameter");
-        byte[] kek = new byte[32];
+        dir = Files.createTempDirectory("dbo-parameter");
         new java.security.SecureRandom().nextBytes(kek);
         manager = new TenantRuntimeManager(dir, databases, "127.0.0.1", 0, null,
                 new TenantRuntimeManager.AuthorityConfig(kek, null));
         // The provider's managing tenant, which is what a tenant takes definitions from beside its face.
-        Path management = Files.createTempDirectory("dbo-parameter-management").resolve(PUBLISHER + ".json");
+        management = Files.createTempDirectory("dbo-parameter-management").resolve(PUBLISHER + ".json");
         Files.writeString(management, """
                 {"code":"%s","face":"r5","types":[
                   {"name":"SearchParameter","identity":"canonical","handling":"operational"}]}"""
@@ -109,44 +113,90 @@ class AParameterTakenFromADependencyIsInForceIT {
                      "receivedTime":"%s"}""".formatted(tube[0], tube[1])).statusCode());
         }
 
-        // Written as the provider's configuration writes it: straight into its store, no terminology to hand.
+        published();
+        // Only this test's tubes: the restart's own may be held already, received later than these.
+        assertEquals(List.of("T-3", "T-2", "T-1"), sortedOnceInForce(3).stream().filter(t -> t.startsWith("T-"))
+                        .toList(),
+                "the lab did not sort its tubes by the parameter it took from its publisher");
+
+        HttpResponse<String> since = get(LAB, "Specimen?received=ge2026-12-16T09:00:00Z");
+        assertEquals(200, since.statusCode(), since.body());
+        List<String> found = tubes(since.body()).stream().filter(t -> t.startsWith("T-")).toList();
+        assertTrue(found.containsAll(List.of("T-2", "T-3")) && found.size() == 2,
+                "the lab did not search its tubes by the parameter it took: " + since.body());
+    }
+
+    @Test
+    @DisplayName("a tube the lab writes after the store restarts is found by the parameter it took before, though "
+            + "nothing new arrives from its publisher")
+    @Proving(DboPromises.SRCH_A_PARAMETER_HELD_IS_IN_FORCE_AFTER_A_RESTART)
+    void aParameterHeldIsInForceAfterARestart() throws Exception {
+        assertEquals(201, post(LAB, "Specimen", """
+                {"resourceType":"Specimen","identifier":[{"system":"urn:test:tube","value":"R-1"}],
+                 "receivedTime":"2027-01-02T08:00:00Z"}""").statusCode());
+        published();
+        waitUntilFound("Specimen?received=ge2027-01-02T00:00:00Z", "R-1");
+
+        manager.close();
+        manager = new TenantRuntimeManager(dir, databases, "127.0.0.1", 0, null,
+                new TenantRuntimeManager.AuthorityConfig(kek, null));
+        manager.manages(management);
+        UntilServed.scan(manager, ROOT, LAB);
+
+        assertEquals(201, post(LAB, "Specimen", """
+                {"resourceType":"Specimen","identifier":[{"system":"urn:test:tube","value":"R-2"}],
+                 "receivedTime":"2027-01-03T08:00:00Z"}""").statusCode());
+        waitUntilFound("Specimen?received=ge2027-01-03T00:00:00Z", "R-2");
+    }
+
+    /** The publisher's parameter, written as the provider's configuration writes it: straight into its store. */
+    private void published() {
+        if (published) {
+            return;
+        }
+        published = true;
         manager.runtime(PUBLISHER).orElseThrow().engine().put(cloud.jengu.dbo.core.api.PutRequest.create(
                 "SearchParameter", """
                 {"resourceType":"SearchParameter","url":"https://example.org/SearchParameter/specimen-received",
                  "name":"SpecimenReceived","status":"active","description":"When the lab received it.",
                  "code":"received","base":["Specimen"],"type":"date","expression":"Specimen.receivedTime"}"""
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
 
+    /** The lab's tubes sorted by when each was received, once the parameter is in force there. */
+    private List<String> sortedOnceInForce(int atLeast) throws Exception {
         List<String> sorted = List.of();
-        long began = System.nanoTime();
-        boolean arrivedSaid = false;
         long giveUp = System.nanoTime() + java.time.Duration.ofSeconds(40).toNanos();
         while (System.nanoTime() < giveUp) {
             manager.syncRound();
             manager.shapesRound();
-            long held = manager.runtime(LAB).orElseThrow().engine()
-                    .select(cloud.jengu.dbo.core.api.Criteria.of("SearchParameter")).stream()
-                    .filter(o -> new String(o.payload()).contains("specimen-received")).count();
-            if (held > 0 && !arrivedSaid) {
-                arrivedSaid = true;
-                System.out.println("DEBUG-ARRIVED after " + (System.nanoTime() - began) / 1_000_000 + " ms");
-            }
             HttpResponse<String> asked = get(LAB, "Specimen?_sort=-received&_count=10");
             if (asked.statusCode() == 200) {
                 sorted = tubes(asked.body());
-                if (sorted.size() == 3) {
+                if (sorted.size() >= atLeast) {
                     break;
                 }
             }
             Thread.sleep(200);
         }
-        assertEquals(List.of("T-3", "T-2", "T-1"), sorted,
-                "the lab did not sort its tubes by the parameter it took from its publisher");
+        return sorted;
+    }
 
-        HttpResponse<String> since = get(LAB, "Specimen?received=ge2026-12-16T09:00:00Z");
-        assertEquals(200, since.statusCode(), since.body());
-        assertTrue(tubes(since.body()).containsAll(List.of("T-2", "T-3")) && tubes(since.body()).size() == 2,
-                "the lab did not search its tubes by the parameter it took: " + since.body());
+    /** Waits, running the rounds a node runs, until a search answers with the tube. */
+    private void waitUntilFound(String query, String tube) throws Exception {
+        String last = "";
+        long giveUp = System.nanoTime() + java.time.Duration.ofSeconds(40).toNanos();
+        while (System.nanoTime() < giveUp) {
+            manager.syncRound();
+            manager.shapesRound();
+            HttpResponse<String> asked = get(LAB, query);
+            last = asked.statusCode() + " " + asked.body();
+            if (asked.statusCode() == 200 && tubes(asked.body()).contains(tube)) {
+                return;
+            }
+            Thread.sleep(200);
+        }
+        throw new AssertionError(tube + " was not found by " + query + ": " + last);
     }
 
     private HttpResponse<String> post(String tenant, String type, String body) throws Exception {
