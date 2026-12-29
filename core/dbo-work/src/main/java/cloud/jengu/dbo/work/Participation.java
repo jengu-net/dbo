@@ -121,6 +121,10 @@ public final class Participation {
 
     private boolean mine(Run run, Instant now) {
         return steps.contains(run.step())
+                // Authored here: another replica's run, kept here as its copy,
+                // is refused to any claim from here, and offering it anyway
+                // spent the answer's places on work nobody here may take.
+                && !WorkModel.authoredElsewhere(run.key())
                 && run.item() == null
                 // What automation may take, and nothing else: a run open to
                 // people alone was offered here too, and the claim that

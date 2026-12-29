@@ -6,6 +6,9 @@ import cloud.jengu.dbo.promises.Proving;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import cloud.jengu.dbo.core.api.IdentityRef;
+import cloud.jengu.dbo.core.api.PutRequest;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -49,6 +52,48 @@ class AParticipantBehindItsFeedStillFindsItsWorkTest {
         Run next = started();
         assertEquals(List.of(next.key()), keys(participation.poll(50)),
                 "the feed did not carry what was started after the participant caught up");
+    }
+
+    @Test
+    @DisplayName("another replica's runs kept here as copies, ready and older than any run "
+            + "started here, fill no poll: the run started behind them is offered, by the feed "
+            + "and when behind it")
+    @Proving(DboPromises.PROC_A_PARTICIPANT_BEHIND_ITS_FEED_STILL_FINDS_ITS_WORK)
+    void anotherReplicasCopiesDoNotHideTheWorkStartedHere() {
+        Participation participation = new Participation(runs, held.feed(), ward.name(),
+                Set.of(STEP), ward, ward.name());
+        copiesFrom("site-b", 3);
+        Run first = started();
+        assertEquals(List.of(first.key()), keys(participation.poll(50)),
+                "the feed offered another replica's copies, which nobody here may take");
+        participation.claim(first, java.time.Duration.ofMinutes(5)).orElseThrow();
+
+        copiesFrom("site-b", 120);
+        for (int round = 0; round < 3_000; round++) {
+            runs.pipeline("dbo.sync.stream", "apply");
+        }
+        Run behind = started();
+        assertEquals(List.of(behind.key()), keys(participation.poll(50)),
+                "behind its feed, the participant was offered the oldest ready runs — another "
+                        + "replica's copies — and not the run started here");
+    }
+
+    /** Runs another replica authored at this step, kept here as the sync keeps them. */
+    private void copiesFrom(String replica, int count) {
+        WorkInMemory there = new WorkInMemory();
+        Runs theirs = new Runs(there.store());
+        for (int i = 0; i < count; i++) {
+            Run run = theirs.filling(StepDeclaration.of(STEP_ID, "1", WorkModel.DOMAIN),
+                    RunKind.PIPELINE, cloud.jengu.dbo.core.UuidV7.newId(), Map.of(), null, null,
+                    null, null);
+            String payload = new String(there.store().get(WorkModel.TYPE, run.id()).orElseThrow()
+                    .payload(), StandardCharsets.UTF_8);
+            String mirrored = WorkModel.mirroredKey(replica, run.key());
+            held.store().putIfAbsent(IdentityRef.identifier(WorkModel.KEY_SYSTEM, mirrored),
+                    PutRequest.create(WorkModel.TYPE, payload.replace(
+                            "\"key\":\"" + run.key() + "\"", "\"key\":\"" + mirrored + "\"")
+                            .getBytes(StandardCharsets.UTF_8)));
+        }
     }
 
     private Run started() {

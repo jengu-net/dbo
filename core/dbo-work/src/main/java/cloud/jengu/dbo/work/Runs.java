@@ -1996,16 +1996,36 @@ public final class Runs {
      * <p>For a participant whose cursor is behind: the feed carries the store's
      * own work as much as anybody's, and reading it fifty events at a time
      * reaches a run started an hour ago only after every event before it.
+     *
+     * <p>Only runs authored here: another replica's run, kept here as its
+     * copy, may be read here and never taken, and it stays ready here for as
+     * long as its copy says so. Counted among the oldest, such copies filled
+     * every answer at a step and the runs started here behind them were
+     * never offered; so the answer reads past them, page by page.
      */
     public List<Run> readyFor(String step, int limit) {
-        return store.select(Criteria.of(WorkModel.TYPE)
-                        .eq("step", EnvelopeValue.of(step))
-                        .eq("status", EnvelopeValue.of(Status.READY.wire()))
-                        .eq("eligible", EnvelopeValue.of("automation"))
-                        .sortByLastUpdated(true)
-                        .limit(limit))
-                .stream().map(Run::of).toList();
+        int asking = limit;
+        while (true) {
+            List<StoredObject> page = store.select(Criteria.of(WorkModel.TYPE)
+                    .eq("step", EnvelopeValue.of(step))
+                    .eq("status", EnvelopeValue.of(Status.READY.wire()))
+                    .eq("eligible", EnvelopeValue.of("automation"))
+                    .sortByLastUpdated(true)
+                    .limit(asking));
+            List<Run> ready = page.stream().map(Run::of)
+                    .filter(run -> !WorkModel.authoredElsewhere(run.key()))
+                    .limit(limit).toList();
+            // Asked again for more, as many more as were copies: what is read
+            // past is counted, never skipped by a moment two runs share.
+            if (ready.size() >= limit || page.size() < asking || asking >= READ_PAST) {
+                return ready;
+            }
+            asking = Math.min(READ_PAST, asking * 2);
+        }
     }
+
+    /** The most ready runs one answer reads at a step, copies among them, to find its own. */
+    private static final int READ_PAST = 10_000;
 
     /** A run by the store's id, which is what a feed event names. */
     public Optional<Run> byId(String id) {
