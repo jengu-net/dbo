@@ -72,7 +72,10 @@ class AFinishedRunLeavesTheStoreOnlyHandedOffIT {
     /** A run as if it had ended this long ago: its row and every version of it. */
     private void endedAgo(Run run, Duration ago) throws Exception {
         try (Connection c = ds.getConnection(); var st = c.createStatement()) {
-            String when = "now() - interval '" + ago.toDays() + " days'";
+            // From the test's own now, as the round asked is: from the
+            // database's, the run ended within the window once the calendar
+            // passed the day the test was written.
+            String when = "timestamptz '" + NOW.minus(ago) + "'";
             String id = runs.byKey(run.key()).orElseThrow().id();
             st.execute("UPDATE " + Domains.tables(WorkModel.DOMAIN) + "_data SET last_updated = " + when
                     + " WHERE id = '" + id + "'");
