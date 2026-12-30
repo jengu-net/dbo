@@ -394,7 +394,31 @@ public final class StepRunner implements AutoCloseable {
         // whichever side found the work, so it lives in one place and this
         // adds only what a runner does with the answer: its own signals, and
         // the line it writes.
-        Outcome outcome = Performing.performed(lane, claimed, service, holdFor);
+        Outcome outcome;
+        // One span per run, under the tenant whose work it is, and every line
+        // logged while the step performs naming the tenant and the step.
+        try (cloud.jengu.dbo.telemetry.Span span = telemetry.span("dbo.run",
+                Labels.of(Label.TENANT, lane.tenant())
+                        .and(Label.PROCESS, claimed.process())
+                        .and(Label.STEP, claimed.step())
+                        .and(Label.EXECUTOR, lane.identity().name()));
+                TenantLogContext ignored = TenantLogContext.of(lane.tenant(), service.step())) {
+            try {
+                outcome = Performing.performed(lane, claimed, service, holdFor);
+            } catch (RuntimeException | Error thrown) {
+                span.failed("threw");
+                throw thrown;
+            }
+            if (outcome instanceof Outcome.Done) {
+                span.ended("closed");
+            } else if (outcome instanceof Outcome.Failed) {
+                span.failed("released");
+            } else if (outcome instanceof Outcome.Refused) {
+                span.failed("refused");
+            } else if (outcome instanceof Outcome.Lost) {
+                span.ended("lost");
+            }
+        }
         long took = System.nanoTime() - began;
         if (outcome instanceof Outcome.Done) {
             sign.done(took);

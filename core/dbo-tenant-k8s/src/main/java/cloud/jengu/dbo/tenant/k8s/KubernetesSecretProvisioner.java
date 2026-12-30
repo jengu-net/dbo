@@ -66,6 +66,26 @@ public final class KubernetesSecretProvisioner implements TenantDatabaseProvisio
             // reach the database's connection limit long before its load does.
             config.setMinimumIdle(1);
             config.setPoolName("dbo-tenant-" + code);
+            // Waits for a connection are the tenant's, measured under it.
+            {
+                cloud.jengu.dbo.tenant.PoolWaits waits = cloud.jengu.dbo.tenant.PoolWaits.of(code);
+                config.setMetricsTrackerFactory((name, stats) -> new com.zaxxer.hikari.metrics.IMetricsTracker() {
+                    @Override
+                    public void recordConnectionAcquiredNanos(long nanos) {
+                        waits.acquired(nanos, stats.getPendingThreads());
+                    }
+
+                    @Override
+                    public void recordConnectionUsageMillis(long millis) {
+                        waits.held(millis);
+                    }
+
+                    @Override
+                    public void recordConnectionTimeout() {
+                        waits.timedOut();
+                    }
+                });
+            }
             return new HikariDataSource(config);
         });
         String clientSecret = secret.getData().containsKey("client_secret")

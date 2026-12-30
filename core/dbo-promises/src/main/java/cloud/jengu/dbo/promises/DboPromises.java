@@ -3745,6 +3745,25 @@ public enum DboPromises implements Promise {
             + "the seam's own closed vocabulary. Reporting is not a dependency of serving: a "
             + "collector that is absent, slow or refusing costs the caller nothing and is "
             + "said once, and a node with no endpoint counts and sends nowhere."),
+    OPS_WORK_LEAVES_THE_NODE_AS_TRACES(
+            "A node's work leaves it as traces as well as numbers: each piece of work is a "
+            + "span, timed, placed under the work it was part of, and labelled only from the "
+            + "seam's closed vocabulary, with how it ended as one word and a failure marked as "
+            + "one. It reaches the same collector in the published protocol, configured the "
+            + "same way, and a collector that is away costs the work nothing and the node no "
+            + "more than a bounded wait."),
+    OPS_A_TENANTS_BRING_UP_SAYS_ITS_STAGES(
+            "A tenant's bring-up says how long each of its stages took, as one trace under the "
+            + "tenant, and says a stage that took long the moment it ends — so a tenant that "
+            + "was slow to come up names afterwards what held it, rather than only its total."),
+    OPS_A_WAIT_FOR_A_TENANTS_DATABASE_IS_THE_TENANTS(
+            "How long work waited for a connection to a tenant's database, how often it waited "
+            + "in vain, and how many wait now, are measured under that tenant: a database "
+            + "shared by the node's work is told apart by whose work was waiting."),
+    OPS_A_TENANTS_WORK_IS_LOGGED_AS_ITS_OWN(
+            "A line the node logs while it performs a tenant's step or brings a tenant up names "
+            + "that tenant, and the step, without the line's author having to: whose work a line "
+            + "was about is never left to be guessed from its neighbours."),
     OPS_FLEET_IS_ACTED_ON_THROUGH_THE_LANE("The process that reads a deployment can "
             + "also act on it, and only through the doors a participant uses: it holds a "
             + "supervisory credential per tenant, granted separately from the one it reads "

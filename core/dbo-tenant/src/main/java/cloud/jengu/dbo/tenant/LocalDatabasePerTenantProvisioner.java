@@ -38,6 +38,9 @@ public final class LocalDatabasePerTenantProvisioner implements TenantDatabasePr
      */
     private final String namespace;
 
+    /** Where how work waited for a tenant's connections is reported. */
+    private final cloud.jengu.dbo.telemetry.Telemetry telemetry;
+
     public LocalDatabasePerTenantProvisioner(String adminUrl, String user, String password) {
         this(adminUrl, user, password, null);
     }
@@ -52,6 +55,16 @@ public final class LocalDatabasePerTenantProvisioner implements TenantDatabasePr
      */
     public LocalDatabasePerTenantProvisioner(String adminUrl, String user, String password,
             String namespace) {
+        this(adminUrl, user, password, namespace, cloud.jengu.dbo.telemetry.Telemetry.installed());
+    }
+
+    /**
+     * As above, reporting how work waited for each tenant's connections to
+     * {@code telemetry} rather than to the exporter this runtime installed.
+     */
+    public LocalDatabasePerTenantProvisioner(String adminUrl, String user, String password,
+            String namespace, cloud.jengu.dbo.telemetry.Telemetry telemetry) {
+        this.telemetry = telemetry == null ? cloud.jengu.dbo.telemetry.Telemetry.none() : telemetry;
         if (namespace != null && !TenantSpec.isNamespace(namespace)) {
             throw new IllegalArgumentException("a node's databases are named under a namespace "
                     + "of a code's characters and at most " + TenantSpec.MOST_IN_A_NAMESPACE
@@ -143,6 +156,26 @@ public final class LocalDatabasePerTenantProvisioner implements TenantDatabasePr
             // are opened under load and closed again when it passes.
             config.setMinimumIdle(1);
             config.setPoolName("dbo-tenant-" + code);
+            // Waits for a connection are the tenant's, measured under it.
+            {
+                PoolWaits waits = new PoolWaits(code, telemetry);
+                config.setMetricsTrackerFactory((name, stats) -> new com.zaxxer.hikari.metrics.IMetricsTracker() {
+                    @Override
+                    public void recordConnectionAcquiredNanos(long nanos) {
+                        waits.acquired(nanos, stats.getPendingThreads());
+                    }
+
+                    @Override
+                    public void recordConnectionUsageMillis(long millis) {
+                        waits.held(millis);
+                    }
+
+                    @Override
+                    public void recordConnectionTimeout() {
+                        waits.timedOut();
+                    }
+                });
+            }
             return new HikariDataSource(config);
         });
         return new TenantDatabase(pool, bootstrapSecrets.computeIfAbsent(spec.code(),

@@ -40,6 +40,23 @@ public interface Telemetry {
     /** Something is currently this many. Absence of a value is not zero. */
     void level(String name, long value, Labels labels);
 
+    /**
+     * A piece of work begins: timed until it is closed, and part of the span
+     * open on this thread, if any.
+     */
+    default Span span(String name, Labels labels) {
+        return Span.opened(this, name, labels);
+    }
+
+    /**
+     * A span has ended. Every span is also a duration under its own name, so an
+     * exporter that keeps no traces still keeps how long the work took; one
+     * that does keeps the span as well.
+     */
+    default void ended(Span span) {
+        observed(span.name(), span.took(), span.labels());
+    }
+
     /** Discards everything, and is the default rather than a fallback. */
     static Telemetry none() {
         return Discarding.INSTANCE;

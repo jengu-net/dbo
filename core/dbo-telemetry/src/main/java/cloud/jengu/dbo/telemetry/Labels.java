@@ -40,6 +40,16 @@ public final class Labels {
         return new Labels(next);
     }
 
+    /** These labels, with every one of {@code more} added over them. */
+    public Labels andAll(Labels more) {
+        if (more == null || more.values.isEmpty()) {
+            return this;
+        }
+        EnumMap<Label, String> next = new EnumMap<>(values);
+        next.putAll(more.values);
+        return new Labels(next);
+    }
+
     public Map<Label, String> asMap() {
         return Collections.unmodifiableMap(values);
     }
