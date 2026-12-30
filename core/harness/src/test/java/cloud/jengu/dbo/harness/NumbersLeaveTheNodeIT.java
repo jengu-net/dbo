@@ -42,6 +42,7 @@ class NumbersLeaveTheNodeIT {
 
     static HttpServer collector;
     static final List<String> received = new CopyOnWriteArrayList<>();
+    static final List<String> traces = new CopyOnWriteArrayList<>();
     static final AtomicInteger answerWith = new AtomicInteger(200);
     static String endpoint;
 
@@ -50,6 +51,11 @@ class NumbersLeaveTheNodeIT {
         collector = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         collector.createContext("/v1/metrics", exchange -> {
             received.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(answerWith.get(), -1);
+            exchange.close();
+        });
+        collector.createContext("/v1/traces", exchange -> {
+            traces.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
             exchange.sendResponseHeaders(answerWith.get(), -1);
             exchange.close();
         });
@@ -192,5 +198,43 @@ class NumbersLeaveTheNodeIT {
         assertTrue(from >= 0, "the batch names its instance: " + batch);
         from += at.length();
         return batch.substring(from, batch.indexOf('"', from));
+    }
+
+    @Test
+    @DisplayName("work leaves the node as a trace: a span and its part arrive at the collector's "
+            + "traces beside the metrics, the part under its parent, labelled from the seam's own "
+            + "vocabulary, a failure marked as one")
+    @Proving(DboPromises.OPS_WORK_LEAVES_THE_NODE_AS_TRACES)
+    void workArrivesAsATrace() {
+        OtlpTelemetry otlp = new OtlpTelemetry(endpoint, null, "60");
+        try {
+            cloud.jengu.dbo.telemetry.Span bringUp = otlp.span("dbo.tenant.bring-up",
+                    Labels.of(Label.TENANT, "hogwarts"));
+            cloud.jengu.dbo.telemetry.Span stage = bringUp.part("dbo.tenant.bring-up.stage",
+                    Labels.of(Label.STAGE, "provisioned"), System.nanoTime());
+            bringUp.failed("failed").close();
+
+            assertTrue(otlp.flush(), "the collector accepted both batches");
+            String batch = traces.get(traces.size() - 1);
+            assertTrue(batch.contains("\"resourceSpans\"") && batch.contains("\"scopeSpans\""), batch);
+            assertTrue(batch.contains("\"traceId\":\"" + bringUp.traceId() + "\"")
+                    && batch.contains("\"spanId\":\"" + bringUp.spanId() + "\""), batch);
+            assertTrue(batch.contains("\"parentSpanId\":\"" + bringUp.spanId() + "\"")
+                    && batch.contains("\"spanId\":\"" + stage.spanId() + "\""),
+                    "the part arrives under its parent: " + batch);
+            assertTrue(batch.contains("\"key\":\"" + Label.STAGE.wire() + "\"")
+                    && batch.contains("\"stringValue\":\"provisioned\"")
+                    && batch.contains("\"stringValue\":\"hogwarts\""), batch);
+            assertTrue(batch.contains("\"status\":{\"code\":2}"), "a failure is marked: " + batch);
+            String metrics = received.get(received.size() - 1);
+            assertTrue(metrics.contains("\"name\":\"dbo.tenant.bring-up\"")
+                    && metrics.contains("\"histogram\""), "and each span is a duration too: " + metrics);
+        } finally {
+            otlp.close();
+        }
+
+        OtlpTelemetry unconfigured = new OtlpTelemetry(null, null, null);
+        unconfigured.span("dbo.run", Labels.none()).close();
+        assertFalse(unconfigured.flush(), "no endpoint: timed, kept nowhere");
     }
 }

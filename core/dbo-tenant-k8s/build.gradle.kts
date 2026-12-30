@@ -13,6 +13,7 @@ configurations.implementation.get().extendsFrom(embedded)
 
 dependencies {
     api(project(":core:dbo-tenant"))
+    implementation(project(":core:dbo-telemetry"))
     compileOnly("org.osgi:osgi.core:8.0.0")
     // fabric8 defaults its transport to Vert.x, which pins the whole netty
     // family and drags both into this bundle. Nothing here speaks either: the

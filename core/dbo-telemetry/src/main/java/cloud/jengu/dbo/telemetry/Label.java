@@ -40,7 +40,12 @@ public enum Label {
     /** What ran it, by name. Not its hostname; see the note on placement. */
     EXECUTOR("executor"),
     /** How it ended, as a word from a fixed vocabulary rather than a message. */
-    OUTCOME("outcome");
+    OUTCOME("outcome"),
+    /**
+     * A stage of a larger piece of work, as the code names it — a tenant's
+     * bring-up has a handful, the same for every tenant.
+     */
+    STAGE("stage");
 
     private final String wire;
 

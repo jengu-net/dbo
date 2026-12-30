@@ -5085,8 +5085,34 @@ public final class TenantRuntimeManager implements AutoCloseable {
         return version;
     }
 
+    /**
+     * Brings one tenant up as one span under the tenant, every line logged on
+     * the way naming it; a bring-up that throws ends its span as failed.
+     */
     private void mountTenant(TenantSpec spec) {
-        BringUpStages stages = new BringUpStages(spec.code());
+        BringUpStages stages = new BringUpStages(spec.code(), telemetry());
+        try (cloud.jengu.dbo.runner.TenantLogContext ignored =
+                cloud.jengu.dbo.runner.TenantLogContext.of(spec.code(), null)) {
+            mountTenant(spec, stages);
+            stages.said();
+        } catch (RuntimeException | Error thrown) {
+            stages.failed();
+            throw thrown;
+        }
+    }
+
+    private volatile cloud.jengu.dbo.telemetry.Telemetry telemetry;
+
+    private cloud.jengu.dbo.telemetry.Telemetry telemetry() {
+        cloud.jengu.dbo.telemetry.Telemetry found = telemetry;
+        if (found == null) {
+            found = cloud.jengu.dbo.telemetry.Telemetry.installed();
+            telemetry = found;
+        }
+        return found;
+    }
+
+    private void mountTenant(TenantSpec spec, BringUpStages stages) {
         // Asked again here, inside the room: an upstream can go between the
         // look before the room and the moment there is room.
         FhirVersion version = decidedBeforeAnythingIsHeld(spec);
@@ -5454,7 +5480,6 @@ public final class TenantRuntimeManager implements AutoCloseable {
         // call feed() on a tenant whose own streams do not exist yet.
         mounting.put(spec.code(), runtime);
         stages.reached("mounted");
-        stages.said();
         // Applying what somebody declares for this tenant, and — where this is
         // the tenant that holds them — asking the deployment to apply the
         // declarations it reads itself. Behind the authority like every other

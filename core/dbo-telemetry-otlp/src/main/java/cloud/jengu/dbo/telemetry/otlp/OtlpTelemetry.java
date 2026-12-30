@@ -2,6 +2,7 @@ package cloud.jengu.dbo.telemetry.otlp;
 
 import cloud.jengu.dbo.telemetry.Label;
 import cloud.jengu.dbo.telemetry.Labels;
+import cloud.jengu.dbo.telemetry.Span;
 import cloud.jengu.dbo.telemetry.Telemetry;
 
 import java.net.URI;
@@ -15,8 +16,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CopyOnWriteArraySet;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Function;
 
@@ -51,6 +54,13 @@ public final class OtlpTelemetry implements Telemetry {
     static final String INTERVAL = "dbo.telemetry.otlp.interval.seconds";
     static final String SERVICE = "dbo.telemetry.otlp.service";
     static final String INSTANCE = "dbo.telemetry.otlp.instance";
+    static final String TRACES_ENDPOINT = "dbo.telemetry.otlp.traces.endpoint";
+
+    /**
+     * How many ended spans wait for the next batch. Past it a span is dropped
+     * and counted: a collector that is away must not grow the node's memory.
+     */
+    static final int SPANS_HELD = 10_000;
 
     /**
      * What this process calls itself when nothing said otherwise.
@@ -77,7 +87,7 @@ public final class OtlpTelemetry implements Telemetry {
      */
     private static final String PROCESS_INSTANCE = java.util.UUID.randomUUID().toString();
     /** Seconds; the classic latency ladder, which is what a request or a step takes. */
-    static final double[] BOUNDS = {0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30};
+    static final double[] BOUNDS = {0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120, 300, 600};
 
     private static volatile Function<String, String> framework;
     private static final Set<OtlpTelemetry> OPEN = new CopyOnWriteArraySet<>();
@@ -96,6 +106,9 @@ public final class OtlpTelemetry implements Telemetry {
     private final Map<String, Histogram> histograms = new ConcurrentHashMap<>();
     private final long startedNanos = System.currentTimeMillis() * 1_000_000L;
     private final URI endpoint;
+    private final URI tracesEndpoint;
+    private final ConcurrentLinkedQueue<Span> spans = new ConcurrentLinkedQueue<>();
+    private final AtomicInteger spansHeld = new AtomicInteger();
     private final String service;
     private final String instance;
     private final Map<String, String> headers;
@@ -116,6 +129,12 @@ public final class OtlpTelemetry implements Telemetry {
         this.endpoint = endpoint == null || endpoint.isBlank() ? null
                 : URI.create(endpoint.endsWith("/v1/metrics") || endpoint.contains("/v1/metrics")
                         ? endpoint : endpoint.replaceAll("/+$", "") + "/v1/metrics");
+        // Traces go where the deployment said, or beside the metrics: one
+        // collector address configures both, as the protocol's own variables do.
+        String traces = property(TRACES_ENDPOINT, "OTEL_EXPORTER_OTLP_TRACES_ENDPOINT", null);
+        this.tracesEndpoint = traces != null && !traces.isBlank() ? URI.create(traces.trim())
+                : this.endpoint == null ? null
+                : URI.create(this.endpoint.toString().replace("/v1/metrics", "/v1/traces"));
         this.headers = parseHeaders(headers);
         // Read here rather than taken as parameters, so the explicit
         // constructor a proof or an embedder uses is identified the same way
@@ -172,12 +191,42 @@ public final class OtlpTelemetry implements Telemetry {
     }
 
     /** Renders what accumulated and posts it. Public so a proof can flush on demand. */
+    /**
+     * A span is a duration, as for every exporter, and is kept for the next
+     * batch of traces when there is somewhere to send it.
+     */
+    @Override
+    public void ended(Span span) {
+        Telemetry.super.ended(span);
+        if (tracesEndpoint == null) {
+            return;
+        }
+        if (spansHeld.incrementAndGet() > SPANS_HELD) {
+            spansHeld.decrementAndGet();
+            counted("dbo.telemetry.spans.dropped", 1, Labels.none());
+            return;
+        }
+        spans.add(span);
+    }
+
     public boolean flush() {
         if (endpoint == null) {
             return false;
         }
-        String body = render();
-        HttpRequest.Builder request = HttpRequest.newBuilder(endpoint)
+        boolean metrics = post(endpoint, render());
+        List<Span> batch = new ArrayList<>();
+        for (Span span; (span = spans.poll()) != null; ) {
+            spansHeld.decrementAndGet();
+            batch.add(span);
+        }
+        // Lossy by design, as the seam is: a batch the collector did not take
+        // is not sent again, so an absent collector costs memory once at most.
+        boolean traces = batch.isEmpty() || post(tracesEndpoint, renderTraces(batch));
+        return metrics && traces;
+    }
+
+    private boolean post(URI to, String body) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(to)
                 .timeout(Duration.ofSeconds(5))
                 .header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
@@ -217,6 +266,34 @@ public final class OtlpTelemetry implements Telemetry {
     }
 
     // ------------------------------------------------------------ rendering
+
+    /** Spans as OTLP/JSON: ids in hex, times in nanoseconds, labels as attributes. */
+    String renderTraces(List<Span> batch) {
+        StringBuilder out = new StringBuilder();
+        for (Span span : batch) {
+            if (!out.isEmpty()) {
+                out.append(',');
+            }
+            out.append("{\"traceId\":\"").append(span.traceId())
+                    .append("\",\"spanId\":\"").append(span.spanId()).append('"');
+            if (span.parentId() != null) {
+                out.append(",\"parentSpanId\":\"").append(span.parentId()).append('"');
+            }
+            out.append(",\"name\":").append(quoted(span.name()))
+                    .append(",\"kind\":1,\"startTimeUnixNano\":\"").append(span.startEpochNanos())
+                    .append("\",\"endTimeUnixNano\":\"").append(span.endEpochNanos()).append("\",");
+            String attributes = attributes(span.labels());
+            out.append(attributes, 0, attributes.length() - 1)
+                    .append(",\"status\":{\"code\":").append(span.isFailed() ? 2 : 0).append("}}");
+        }
+        return "{\"resourceSpans\":[{\"resource\":{\"attributes\":["
+                + "{\"key\":\"service.name\",\"value\":{\"stringValue\":"
+                + quoted(service) + "}},"
+                + "{\"key\":\"service.instance.id\",\"value\":{\"stringValue\":"
+                + quoted(instance) + "}}"
+                + "]},\"scopeSpans\":[{\"scope\":{\"name\":"
+                + "\"cloud.jengu.dbo\"},\"spans\":[" + out + "]}]}]}";
+    }
 
     /** The whole snapshot as one OTLP/JSON ExportMetricsServiceRequest. */
     String render() {

@@ -152,7 +152,11 @@ public enum DboFeatures implements Feature {
                     DboPromises.PROC_NETWORK_MAP, DboPromises.PROC_TRACE_JOIN,
                     DboPromises.PROC_NUMBERS_LEAVE_AS_LABELS_NEVER_AS_TEXT,
                     DboPromises.OPS_NUMBERS_LEAVE_THE_NODE,
-                    DboPromises.PROC_REPORTING_RUNS_WHERE_NOTHING_COLLECTS)),
+                    DboPromises.PROC_REPORTING_RUNS_WHERE_NOTHING_COLLECTS,
+                    DboPromises.OPS_WORK_LEAVES_THE_NODE_AS_TRACES,
+                    DboPromises.OPS_A_TENANTS_BRING_UP_SAYS_ITS_STAGES,
+                    DboPromises.OPS_A_WAIT_FOR_A_TENANTS_DATABASE_IS_THE_TENANTS,
+                    DboPromises.OPS_A_TENANTS_WORK_IS_LOGGED_AS_ITS_OWN)),
 
     CORE_MIGRATED("the object engine — migrated whole from hand-written prose; each promise below carries its own proof status.",
             List.of(DboPromises.CORE_PAYLOAD_IS_TRUTH, DboPromises.CORE_DECLARED_TRUTH_FORM, DboPromises.CORE_REINDEX_IS_AN_OPERATION, DboPromises.CORE_EXTERNAL_IDENTIFIERS, DboPromises.CORE_REFERENCE_EDGES, DboPromises.CORE_VERSIONED_HISTORY, DboPromises.CORE_READ_YOUR_WRITES, DboPromises.CORE_UPGRADE_ON_READ, DboPromises.CORE_PARAMETERIZED_SQL, DboPromises.CORE_SIBLING_MODELS, DboPromises.CORE_A_SEPARABLE_DOMAIN_HAS_A_SCHEMA_OF_ITS_OWN, DboPromises.CORE_DECLARED_IDENTITY, DboPromises.CORE_IDENTITY_SURVIVES_CONVERSION, DboPromises.CORE_NO_IMPLICIT_MERGE, DboPromises.CORE_IDENTITY_KEYED_CONDITIONALS, DboPromises.CORE_CONDITIONAL_REFERENCES, DboPromises.CORE_CONDITIONAL_UPSERT, DboPromises.CORE_ATOMIC_TRANSACTION_BUNDLE, DboPromises.CORE_BATCH_ANSWERS_PER_ENTRY)),

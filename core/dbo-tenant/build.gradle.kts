@@ -19,6 +19,7 @@ dependencies {
     // never opens them and is unaffected by their presence.
     testRuntimeOnly(project(":core:dbo-fhir-packages"))
     api(project(":core:dbo-core"))
+    implementation(project(":core:dbo-telemetry"))
     api(project(":core:dbo-fhir-common"))
     implementation(project(":core:dbo-postgres"))
     implementation(project(":core:dbo-fhir-r4"))
