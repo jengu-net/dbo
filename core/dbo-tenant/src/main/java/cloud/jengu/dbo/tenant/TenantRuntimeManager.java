@@ -5086,10 +5086,13 @@ public final class TenantRuntimeManager implements AutoCloseable {
     }
 
     private void mountTenant(TenantSpec spec) {
+        BringUpStages stages = new BringUpStages(spec.code());
         // Asked again here, inside the room: an upstream can go between the
         // look before the room and the moment there is room.
         FhirVersion version = decidedBeforeAnythingIsHeld(spec);
+        stages.reached("decided");
         TenantDatabaseProvisioner.TenantDatabase db = provisioner.provision(spec);
+        stages.reached("provisioned");
         tenantDataSources.put(spec.code(), db.dataSource());
         String base = baseUrl(spec.code());
         cloud.jengu.dbo.rest.RequestAuthenticator guard = null;
@@ -5107,6 +5110,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
             KeyWrapper wrapper = wrapperFor(spec.workingKey());
             WorkingKeys.Held held = WorkingKeys.resolve(identities, wrapper, spec.workingKey(),
                     authorityConfig.kek(), this::wrapperFor);
+            stages.reached("working key resolved");
             workingKeys.put(spec.code(), held);
             cloud.jengu.dbo.auth.TenantAuthority authority = tenantAuthority = new cloud.jengu.dbo.auth.TenantAuthority(
                     identities,
@@ -5114,7 +5118,9 @@ public final class TenantRuntimeManager implements AutoCloseable {
                     new cloud.jengu.dbo.auth.KeyProtector(held.key(),
                             held.moving() ? authorityConfig.kek() : null));
             authority.ensureSigningKey();
+            stages.reached("signing key");
             int moved = authority.rewrapKeys();
+            stages.reached("keys rewrapped");
             if (moved > 0) {
                 LOG.info("tenant keys moved under its working key: code={} keys={}",
                         spec.code(), moved);
@@ -5195,6 +5201,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
         if (authority != null) {
             authorities.put(spec.code(), authority);
         }
+        stages.reached("authority");
         // Built once and shared by everything this bring-up wires. It used to
         // be built twice — the maintenance surface constructed a second one —
         // which is how a tenant came to cost two of the heaviest object here.
@@ -5205,6 +5212,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
         // answer a consumer can act on.
         FhirVersion.ForTypes declared = version.forTypes(withVocabularyTypes(spec.types(),
                 version.face()));
+        stages.reached("face");
         // Checked here rather than trusted, because a misplaced type fails
         // nowhere: its rows are written, read and fed back exactly as they
         // would be from the right domain, and what breaks is a face cut from a
@@ -5218,6 +5226,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
         if (authority != null) {
             authority.attachSubjects(engine); // §16.1: subjects are the tenant's records
         }
+        stages.reached("engine");
         // With the tenant's database: a face that validates against current
         // data — the tenant's terminology, and in time its own structure
         // definitions — needs to know where that data lives.
@@ -5238,6 +5247,7 @@ public final class TenantRuntimeManager implements AutoCloseable {
         FhirStoreFacade store = declared.store(engine, base, db.dataSource(),
                 versionHeldAsRecords, indexFace);
         long facadeMillis = System.currentTimeMillis() - facadeAt;
+        stages.reached("facade");
 
         // REQ-DBO-TERM-EVERY-TENANT-ANSWERS: the native form is per tenant,
         // so the facade is built here rather than shared — a tenant answers
@@ -5443,6 +5453,8 @@ public final class TenantRuntimeManager implements AutoCloseable {
         // nobody's upstream — a dependent that resolved one mid-wire would
         // call feed() on a tenant whose own streams do not exist yet.
         mounting.put(spec.code(), runtime);
+        stages.reached("mounted");
+        stages.said();
         // Applying what somebody declares for this tenant, and — where this is
         // the tenant that holds them — asking the deployment to apply the
         // declarations it reads itself. Behind the authority like every other
