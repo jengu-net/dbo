@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
 /** A statement of the schema, made so that what is already there takes no lock. */
 final class SchemaChange {
 
-    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger("dbo.schema");
+    // The JDK's logger: this bundle resolves with nothing beside dbo-core, and a host routes it to its own log.
+    private static final System.Logger LOG = System.getLogger("dbo.schema");
 
     /** A column added where missing: the table, the column. */
     private static final Pattern ADD_COLUMN =
@@ -53,7 +54,7 @@ final class SchemaChange {
             try {
                 run(c, ddl);
                 if (tried > 1) {
-                    LOG.warn("schema change made after waiting {} s for {}: {}",
+                    LOG.log(System.Logger.Level.WARNING, "schema change made after waiting {0} s for {1}: {2}",
                             (System.nanoTime() - since) / 1_000_000_000L, table, ddl);
                 }
                 return;
@@ -61,7 +62,8 @@ final class SchemaChange {
                 if (!"55P03".equals(e.getSQLState())) {
                     throw e;
                 }
-                LOG.warn("schema change waits for {}, held by {}: {}", table, holders(c, table), ddl);
+                LOG.log(System.Logger.Level.WARNING, "schema change waits for {0}, held by {1}: {2}", table,
+                        holders(c, table), ddl);
             } finally {
                 run(c, "RESET lock_timeout");
             }
