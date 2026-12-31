@@ -23,6 +23,7 @@ import java.sql.SQLException;
  */
 public final class SchemaManager {
 
+
     private static final long LOCK_KEY = 0x64626F5F636F7265L; // "dbo_core"
 
     private final DataSource dataSource;
@@ -251,8 +252,6 @@ public final class SchemaManager {
     }
 
     private void execute(Connection c, String ddl) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement(ddl)) {
-            ps.execute();
-        }
+        SchemaChange.apply(c, ddl);
     }
 }
