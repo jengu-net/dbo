@@ -3761,6 +3761,11 @@ public enum DboPromises implements Promise {
             "A tenant's bring-up says how long each of its stages took, as one trace under the "
             + "tenant, and says a stage that took long the moment it ends — so a tenant that "
             + "was slow to come up names afterwards what held it, rather than only its total."),
+    OPS_A_TENANTS_START_IS_NOT_HELD_BY_SOMEONE_READING_ITS_DATA(
+            "A tenant starts without waiting for anyone still reading its data — a query of the node it "
+            + "replaced among them: what its storage already has is looked up, never asked for again in a "
+            + "way that must wait for readers, and a change it really needs waits a moment at a time, "
+            + "letting readers through between, and says who holds it."),
     OPS_A_WAIT_FOR_A_TENANTS_DATABASE_IS_THE_TENANTS(
             "How long work waited for a connection to a tenant's database, how often it waited "
             + "in vain, and how many wait now, are measured under that tenant: a database "

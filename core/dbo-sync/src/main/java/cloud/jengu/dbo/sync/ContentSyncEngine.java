@@ -1024,9 +1024,6 @@ public final class ContentSyncEngine {
                       shadows_object_id uuid,
                       PRIMARY KEY (dependency, object_id)
                     )""".formatted(Domains.tables(targetDomain)),
-                    // idempotent, for shadow tables that predate the column
-                    "ALTER TABLE %s_sync_shadow ADD COLUMN IF NOT EXISTS shadows_object_id uuid"
-                            .formatted(Domains.tables(targetDomain)),
                     """
                     CREATE TABLE IF NOT EXISTS %s_sync_dlq (
                       dependency text NOT NULL,
@@ -1038,6 +1035,23 @@ public final class ContentSyncEngine {
                       PRIMARY KEY (dependency, object_id, source_version_id)
                     )""".formatted(Domains.tables(targetDomain)))) {
                 try (PreparedStatement ps = c.prepareStatement(ddl)) {
+                    ps.execute();
+                }
+            }
+            // A shadow table that predates the column gets it. Asked first: ADD COLUMN IF NOT EXISTS takes the table's
+            // exclusive lock even when the column is there, and so waits behind anyone reading it.
+            String shadow = Domains.tables(targetDomain) + "_sync_shadow";
+            boolean has;
+            try (PreparedStatement ps = c.prepareStatement("SELECT 1 FROM pg_attribute WHERE attrelid = to_regclass(?)"
+                    + " AND attname = 'shadows_object_id' AND NOT attisdropped")) {
+                ps.setString(1, shadow);
+                try (var rs = ps.executeQuery()) {
+                    has = rs.next();
+                }
+            }
+            if (!has) {
+                try (PreparedStatement ps = c.prepareStatement(
+                        "ALTER TABLE " + shadow + " ADD COLUMN IF NOT EXISTS shadows_object_id uuid")) {
                     ps.execute();
                 }
             }

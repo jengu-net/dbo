@@ -54,19 +54,10 @@ public final class PgBlobStore implements BlobStore {
             ps.execute();
         }
         // The kind says how long it is kept, so the sweep asks by kind and age.
-        try (PreparedStatement ps = c.prepareStatement(
-                "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS kind text")) {
-            ps.execute();
-        }
-        try (PreparedStatement ps = c.prepareStatement(
-                "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS sealed_window date")) {
-            ps.execute();
-        }
+        SchemaChange.apply(c, "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS kind text");
+        SchemaChange.apply(c, "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS sealed_window date");
         // The run it was put under, so a place hands it home with that run.
-        try (PreparedStatement ps = c.prepareStatement(
-                "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS run text")) {
-            ps.execute();
-        }
+        SchemaChange.apply(c, "ALTER TABLE state.blob ADD COLUMN IF NOT EXISTS run text");
         try (PreparedStatement ps = c.prepareStatement("CREATE INDEX IF NOT EXISTS blob_run"
                 + " ON state.blob (run) WHERE run IS NOT NULL")) {
             ps.execute();
