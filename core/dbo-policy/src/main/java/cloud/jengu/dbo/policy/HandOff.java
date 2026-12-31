@@ -127,13 +127,19 @@ public final class HandOff {
         if (kind != Kind.RUNS) {
             return "";
         }
+        // Whether a run has a part still open is answered for all runs at once, the open parts read once and
+        // joined to the runs by key, rather than the parts searched again for every run the statement passes
+        // over: a store with many runs whose parts never end paid one search per finished run, and a round took
+        // hours of the database. The parts' type is the kind's own, written in, so the question does not depend on
+        // the row asking it and is asked once.
         return " " + """
                  AND (d.envelope->'status'->0->>'v') IN %1$s AND NOT (d.id::text = ANY(?))
-                 AND NOT EXISTS (SELECT 1 FROM %2$s_data c WHERE c.type = d.type
-                   AND c.envelope @> jsonb_build_object('parent', jsonb_build_array(jsonb_build_object('t', 'str',
-                       'v', d.envelope->'key'->0->>'v')))
-                   AND coalesce(c.envelope->'status'->0->>'v', '') NOT IN %1$s)"""
-                .formatted(OVER, Domains.tables(kind.domain)).replace('\n', ' ');
+                 AND NOT EXISTS (SELECT 1 FROM %2$s_data c
+                   CROSS JOIN LATERAL jsonb_array_elements(CASE jsonb_typeof(c.envelope->'parent')
+                     WHEN 'array' THEN c.envelope->'parent' ELSE '[]'::jsonb END) p
+                   WHERE c.type = '%3$s' AND coalesce(c.envelope->'status'->0->>'v', '') NOT IN %1$s
+                     AND p->>'t' = 'str' AND p->>'v' = d.envelope->'key'->0->>'v')"""
+                .formatted(OVER, Domains.tables(kind.domain), kind.type).replace('\n', ' ');
     }
 
     /** Binds what {@link #eligible} asks, at this position; the next position. */
@@ -182,8 +188,10 @@ public final class HandOff {
     public List<LocalDate> handOff(Instant now, int most) {
         List<LocalDate> done = new ArrayList<>();
         LocalDate last = LocalDate.ofInstant(now.minus(SETTLED), ZoneOffset.UTC).minusDays(1);
-        for (LocalDate day = nextDay(null); day != null && !day.isAfter(last) && done.size() < most;
-                day = nextDay(day.plusDays(1))) {
+        for (LocalDate day : days(last.plusDays(1))) {
+            if (done.size() >= most) {
+                break;
+            }
             if (handed(day).isPresent()) {
                 continue;
             }
@@ -331,8 +339,10 @@ public final class HandOff {
     public long letGo(Instant now, long most) {
         LocalDate horizon = LocalDate.ofInstant(now.minus(archive.keepInStore()), ZoneOffset.UTC);
         long removed = 0;
-        for (LocalDate day = nextDay(null); day != null && day.isBefore(horizon) && removed < most;
-                day = nextDay(day.plusDays(1))) {
+        for (LocalDate day : days(horizon)) {
+            if (removed >= most) {
+                break;
+            }
             Optional<Handed> found = handed(day);
             if (found.isEmpty()) {
                 continue; // never let go of what is not handed off
@@ -468,23 +478,29 @@ public final class HandOff {
         return expired;
     }
 
-    /** The first day from {@code from} on (from the oldest, where null) the store holds entries of. */
-    private LocalDate nextDay(LocalDate from) {
+    /**
+     * Every day before {@code before} the store holds entries of that may leave, the oldest first: read once, so a
+     * round costs one pass over the store however many days it has handed off and still keeps.
+     */
+    private List<LocalDate> days(LocalDate before) {
+        List<LocalDate> days = new ArrayList<>();
         try (Connection c = dataSource.getConnection();
              PreparedStatement ps = c.prepareStatement("""
-                     SELECT min(d.last_updated) FROM %s_data d WHERE d.type = ? AND d.last_updated >= ?%s"""
+                     SELECT DISTINCT (d.last_updated AT TIME ZONE 'UTC')::date FROM %s_data d
+                     WHERE d.type = ? AND d.last_updated < ?%s ORDER BY 1"""
                      .formatted(Domains.tables(kind.domain), eligible()))) {
             ps.setString(1, kind.type);
-            ps.setTimestamp(2, Timestamp.from(from == null ? Instant.EPOCH.minus(Duration.ofDays(365 * 100))
-                    : start(from)));
+            ps.setTimestamp(2, Timestamp.from(start(before)));
             bindEligible(c, ps, 3);
             try (ResultSet rs = ps.executeQuery()) {
-                Timestamp at = rs.next() ? rs.getTimestamp(1) : null;
-                return at == null ? null : LocalDate.ofInstant(at.toInstant(), ZoneOffset.UTC);
+                while (rs.next()) {
+                    days.add(rs.getObject(1, LocalDate.class));
+                }
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("the next day of the " + kind.word + " could not be read", e);
+            throw new IllegalStateException("the days of the " + kind.word + " could not be read", e);
         }
+        return days;
     }
 
     /** How many entries the store holds of a day. */

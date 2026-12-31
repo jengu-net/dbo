@@ -3510,6 +3510,7 @@ cloud.jengu.dbo.promises.DboPromises                                   POL_DECLA
 cloud.jengu.dbo.promises.DboPromises                                   POL_DECLARED_AT_CONFIGURATION:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_ERASURE_COMPATIBLE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_FHIR_AUDIT_PROJECTION:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   POL_HANDING_OFF_RUNS_COSTS_ONE_PASS_A_ROUND:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_POLICY_REPLAY_ON_RESTORE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_RETENTION_MAY_NAME_A_PROFILE:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   POL_RETENTION_SWEEP:cloud.jengu.dbo.promises.DboPromises
