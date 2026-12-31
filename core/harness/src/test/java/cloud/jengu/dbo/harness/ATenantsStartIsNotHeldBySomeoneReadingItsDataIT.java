@@ -6,6 +6,7 @@ import cloud.jengu.dbo.policy.AuditModel;
 import cloud.jengu.dbo.postgres.PgObjectStore;
 import cloud.jengu.dbo.promises.DboPromises;
 import cloud.jengu.dbo.promises.Proving;
+import cloud.jengu.dbo.sync.ContentSyncEngine;
 import cloud.jengu.dbo.work.WorkModel;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.DisplayName;
@@ -40,6 +41,7 @@ class ATenantsStartIsNotHeldBySomeoneReadingItsDataIT {
         types = new ArrayList<>(WorkModel.registrations());
         types.addAll(AuditModel.registrations());
         new PgObjectStore(ds, types); // the store as the replaced node left it
+        syncInto(); // and its sync's tables
     }
 
     @Test
@@ -54,5 +56,23 @@ class ATenantsStartIsNotHeldBySomeoneReadingItsDataIT {
                     "the store's start waited for someone reading its runs");
             reader.rollback();
         }
+    }
+
+    @Test
+    @DisplayName("a sync started again while someone holds a read of what it parked comes up at once, not after the reader")
+    @Proving(DboPromises.OPS_A_TENANTS_START_IS_NOT_HELD_BY_SOMEONE_READING_ITS_DATA)
+    void aSyncsStartIsNotHeldBySomeoneReadingWhatItParked() throws Exception {
+        try (Connection reader = ds.getConnection(); var st = reader.createStatement()) {
+            reader.setAutoCommit(false);
+            st.executeQuery("SELECT count(*) FROM " + Domains.tables(WorkModel.DOMAIN) + "_sync_shadow").close();
+            assertTimeoutPreemptively(Duration.ofSeconds(20), this::syncInto,
+                    "the sync's start waited for someone reading what it parked");
+            reader.rollback();
+        }
+    }
+
+    /** A sync into the work domain, as a node builds it at its start: its tables are made or checked then. */
+    private void syncInto() {
+        new ContentSyncEngine(null, null, null, ds, WorkModel.DOMAIN, "1", List.of());
     }
 }
