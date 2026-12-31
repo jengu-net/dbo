@@ -7257,16 +7257,25 @@ public final class TenantRuntimeManager implements AutoCloseable {
             }
         }
         for (cloud.jengu.dbo.policy.HandOff handOff : auditHandOffs.getOrDefault(code, java.util.List.of())) {
-            try {
-                cloud.jengu.dbo.policy.HandOff.Round round = handOff.round(java.time.Instant.now());
-                if (!round.handedOff().isEmpty() || round.letGo() > 0 || !round.expired().isEmpty()) {
-                    LOG.info("tenant {}: its {} handed off {}, let go {}, archive files let go {}", code,
-                            handOff.kind().name().toLowerCase(java.util.Locale.ROOT), round.handedOff(),
-                            round.letGo(), round.expired());
+            String kind = handOff.kind().name().toLowerCase(java.util.Locale.ROOT);
+            // A round is a span of the tenant's: what handing off costs its database is read, not guessed.
+            try (cloud.jengu.dbo.telemetry.Span span = telemetry().span("dbo.tenant.hand-off",
+                    cloud.jengu.dbo.telemetry.Labels.of(cloud.jengu.dbo.telemetry.Label.TENANT, code)
+                            .and(cloud.jengu.dbo.telemetry.Label.KIND, kind))) {
+                try {
+                    cloud.jengu.dbo.policy.HandOff.Round round = handOff.round(java.time.Instant.now());
+                    if (!round.handedOff().isEmpty() || round.letGo() > 0 || !round.expired().isEmpty()) {
+                        LOG.info("tenant {}: its {} handed off {}, let go {}, archive files let go {}", code,
+                                kind, round.handedOff(), round.letGo(), round.expired());
+                        span.ended("handed off");
+                    } else {
+                        span.ended("nothing due");
+                    }
+                } catch (RuntimeException failed) {
+                    span.failed("failed");
+                    // An archive that is away stops the letting go and loses nothing; the next round tries again.
+                    LOG.warn("tenant {}: its {} could not be handed off: {}", code, kind, failed.toString());
                 }
-            } catch (RuntimeException failed) {
-                // An archive that is away stops the letting go and loses nothing; the next round tries again.
-                LOG.warn("tenant {}: its trail could not be handed off: {}", code, failed.toString());
             }
         }
         cloud.jengu.dbo.policy.RetentionSweep sweep = sweeps.get(code);

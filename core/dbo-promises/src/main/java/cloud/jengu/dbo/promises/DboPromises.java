@@ -2611,6 +2611,11 @@ public enum DboPromises implements Promise {
             + "the store as long as the tenant says, handed to the archive a day to a file with every version it went "
             + "through, and only then let go; a run still open, or open in a part, stays whatever its age."),
 
+    POL_HANDING_OFF_RUNS_COSTS_ONE_PASS_A_ROUND("Handing off a tenant's finished runs reads its store once a "
+            + "round to find what is due, however many days it has handed off and still keeps and however many of "
+            + "its runs have parts that never end: what the hand-off costs the tenant's database follows what is "
+            + "new, not what is old, and a day that became due late is still found."),
+
     POL_A_SWEEP_IS_ONE_ENTRY_NAMING_WHAT_IT_REMOVED("A retention sweep's pass over a type is one entry "
             + "on the trail, saying the rule and naming each record it removed, found by any of them as an "
             + "entry about one record is: what the machinery let go of is proven record by record without "
