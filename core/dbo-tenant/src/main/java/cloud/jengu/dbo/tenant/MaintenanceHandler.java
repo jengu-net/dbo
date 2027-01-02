@@ -34,7 +34,12 @@ import java.util.Optional;
  */
 public final class MaintenanceHandler implements HttpHandler {
 
-    /** The key the archive is sealed under, base64, per request. */
+    /**
+     * The key the archive is sealed under, base64, per request: the owner's
+     * 32-byte master key, or their X25519 public key (X.509) to take a backup
+     * with nothing that opens it — which then opens only with their private key
+     * (PKCS#8) on restore.
+     */
     public static final String OWNER_KEY_HEADER = "X-Owner-Key";
     /** {@code backup} or {@code portable-export}. */
     public static final String KIND_HEADER = "X-Archive-Kind";

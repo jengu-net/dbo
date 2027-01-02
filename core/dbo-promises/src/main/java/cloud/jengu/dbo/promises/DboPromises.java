@@ -3828,6 +3828,10 @@ public enum DboPromises implements Promise {
             "An export bundle is encrypted so that only the tenant owner's master key "
             + "can open it; the platform operates backups it cannot read, and restore "
             + "requires the owner."),
+    MNT_BACKUP_TAKEN_WITHOUT_WHAT_OPENS_IT(
+            "A backup can be taken with only the owner's public key, so whoever takes and "
+            + "keeps it every night cannot open it; only the owner's private key restores it, "
+            + "and an archive sealed under the owner's master key still opens as before."),
     MNT_SNAPSHOT_CONSISTENT(
             "The state element is cut at a single consistent snapshot; incremental "
             + "export is the feed from that snapshot's cursor."),
