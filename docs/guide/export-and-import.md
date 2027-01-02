@@ -24,6 +24,12 @@ takes a backup is a custodian, not a reader, and so is whoever stores the file
 afterwards. Identifying data inside it is still under each person's own key, so
 an erasure reaches archives already written.
 
+The owner's key may be their master key, which seals and opens alike, or the
+public half of a key pair whose private half only they hold. Given the public
+half, whoever runs the store can take the backup every night with nothing in
+hand that opens it; the private half alone brings it back. An archive sealed
+under a master key opens with that key, as it always has.
+
 ## Coming back is a ceremony
 
 An archive enters a store by one path only: its contents are checked against

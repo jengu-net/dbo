@@ -2764,6 +2764,7 @@ cloud.jengu.dbo.maintenance.Reshape.Run                                toString(
 cloud.jengu.dbo.maintenance.SealedArchive                              class
 cloud.jengu.dbo.maintenance.SealedArchive                              open(InputStream,byte[]):byte[]
 cloud.jengu.dbo.maintenance.SealedArchive                              opening(InputStream,byte[]):InputStream
+cloud.jengu.dbo.maintenance.SealedArchive                              ownerKeyPair():KeyPair
 cloud.jengu.dbo.maintenance.SealedArchive                              seal(byte[],byte[],OutputStream):void
 cloud.jengu.dbo.maintenance.SealedArchive                              sealing(byte[],OutputStream):OutputStream
 cloud.jengu.dbo.maintenance.TenantExport                               BULK_MANIFEST_ENTRY:String
@@ -3458,6 +3459,7 @@ cloud.jengu.dbo.promises.DboPromises                                   MNT_ACCEP
 cloud.jengu.dbo.promises.DboPromises                                   MNT_ARCHIVE_ROOT_OVER_CONTENTS:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   MNT_ATTESTATION_READS_AS_FHIR:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   MNT_BACKUP_IS_EXPORT:cloud.jengu.dbo.promises.DboPromises
+cloud.jengu.dbo.promises.DboPromises                                   MNT_BACKUP_TAKEN_WITHOUT_WHAT_OPENS_IT:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   MNT_BOTH_PARTIES_ATTEST:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   MNT_HISTORY_BY_SCHEMA:cloud.jengu.dbo.promises.DboPromises
 cloud.jengu.dbo.promises.DboPromises                                   MNT_IMPORT_REFUSES_UNATTESTED:cloud.jengu.dbo.promises.DboPromises
